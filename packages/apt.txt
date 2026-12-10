@@ -12,5 +12,4 @@ procps
 unzip
 zip
 zsh
-unixodbc-dev      # ODBC headers/libs used by pyodbc (SQL Server)
 wslu              # wslview: lets `gh auth login`, `az login` etc. open your Windows browser

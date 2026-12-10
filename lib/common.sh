@@ -26,7 +26,6 @@ PROFILES_FILE="$STATE_DIR/profiles"
 VALID_PROFILES=(azure dev)
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
 PYTHON_VERSION=3.13
-MSSQL_TOOLS_BIN=/opt/mssql-tools18/bin
 
 LOG_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/install.log"
 LAST_OUTPUT=""   # temp file holding the output of the last run_quiet command

@@ -16,7 +16,6 @@ brew "git-delta"    # readable git diffs
 
 # --- Data -------------------------------------------------------------------
 brew "uv"           # Python versions, virtualenvs and packages
-brew "duckdb"       # SQL directly on CSV / Parquet / Excel files
 brew "csvlens"      # scroll through big CSVs in the terminal
 brew "jq"           # JSON on the command line
 brew "yq"           # YAML on the command line

@@ -9,7 +9,7 @@ if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
   eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 fi
 typeset -U path PATH   # no duplicate entries
-path=("$HOME/.local/bin" $path /opt/mssql-tools18/bin)
+path=("$HOME/.local/bin" $path)
 
 # dev profile: Java and Go from Homebrew
 if [[ -d ${HOMEBREW_PREFIX:-/nonexistent}/opt/openjdk@21 ]]; then
@@ -31,7 +31,6 @@ _dataden() {
   local -a cmds=(
     'update:get the latest version and apply it'
     'doctor:check that everything works'
-    'new:start a new analysis project'
     'add:add an optional profile (azure, dev)'
     'windows:Windows setup: font, VS Code WSL extension, .wslconfig'
     'changelog:show what changed recently'
@@ -92,14 +91,8 @@ if [[ -n $WSL_DISTRO_NAME ]]; then
 fi
 
 # --- Data helpers -----------------------------------------------------------------
-# csv FILE            -> scroll through a CSV in the terminal
-# csvsql FILE 'SQL'   -> query a CSV with DuckDB, the file is available as table t
-#   e.g. csvsql sales.csv 'select region, sum(amount) from t group by all'
+# csv FILE  -> scroll through a CSV in the terminal
 csv() { csvlens "$@"; }
-csvsql() {
-  [[ $# -eq 2 ]] || { echo "usage: csvsql FILE 'SQL using table t'"; return 1; }
-  duckdb -c "create view t as select * from read_csv_auto('$1'); $2"
-}
 
 # --- Welcome logo ----------------------------------------------------------------------
 # Animated logo in the first terminal of the day. DATADEN_LOGO=always|never in ~/.zshrc.local to change.

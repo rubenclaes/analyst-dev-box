@@ -24,22 +24,6 @@ type_cmd() {
 run() { type_cmd "$1"; eval "$1"; sleep "${2:-1.5}"; }
 
 run "dataden logo" 1.2
-run "dataden new sales-q4" 2.5
-run "clear" 0.2
-run "cd sales-q4" 0.3
-
-# Sample data for the demo (created off-screen).
-python3 - >data/sales.csv <<'PY'
-import random
-random.seed(7)
-print("date,region,product,amount")
-for day in range(1, 366):
-    for _ in range(3):
-        region = random.choice(["North", "South", "East", "West"])
-        product = random.choice(["Basic", "Plus", "Pro"])
-        print(f"2026-{(day - 1) // 31 + 1:02d}-{(day - 1) % 28 + 1:02d},{region},{product},{random.randint(20, 400)}")
-PY
-
-run "uv run scripts/explore_csv.py data/sales.csv \"select region, sum(amount) from t group by 1\"" 3
+run "dataden help" 3
 prompt
 sleep 2

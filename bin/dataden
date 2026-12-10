@@ -15,7 +15,6 @@ dataden: a cozy den for your data (Ubuntu on WSL)
 
   dataden update            get the latest version and apply it (packages, patches, settings)
   dataden doctor            check that everything is installed and working
-  dataden new NAME          start a new analysis project (SQL Server, Pulsar, CSV, notebooks)
   dataden add PROFILE       add an optional profile: ${VALID_PROFILES[*]}
   dataden windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
   dataden changelog         show what changed recently
@@ -23,7 +22,7 @@ dataden: a cozy den for your data (Ubuntu on WSL)
   dataden logo              show the logo again (because why not)
   dataden uninstall         remove dataden's shell/git setup and restore your previous ~/.zshrc
 
-Repo: $DATADEN_HOME
+Repo: ${DATADEN_HOME/#"$HOME"/\~}
 EOF
 }
 
@@ -63,12 +62,9 @@ cmd_doctor() {
   check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
   check "Homebrew"                           'have brew'
   check "uv + Python $PYTHON_VERSION"        'uv python find $PYTHON_VERSION'
-  check "DuckDB"                             'have duckdb'
   check "GitHub CLI"                         'have gh'
   check "Claude Code"                        'have claude'
   check "oh-my-posh prompt"                  'have oh-my-posh'
-  check "ODBC Driver 18 for SQL Server"      'odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"'
-  check "sqlcmd"                             '[[ -x $MSSQL_TOOLS_BIN/sqlcmd ]]'
   check "~/.zshrc managed by dataden"         '[[ $(readlink -f ~/.zshrc) == "$DATADEN_HOME/dotfiles/zshrc" ]]'
   has_profile azure && check "Azure CLI"     'have az'
   has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
@@ -114,37 +110,6 @@ repo_up_to_date() {
   [[ $(git -C "$DATADEN_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0) -eq 0 ]]
 }
 
-cmd_new() {
-  local name=${1:-}
-  [[ -n $name ]] || die "Usage: dataden new NAME"
-  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "Use letters, digits, '-', '_' or '.' in the project name."
-  [[ ! -e $name ]] || die "'$name' already exists here."
-  step "Creating analysis project '$name'"
-  cp -r "$DATADEN_HOME/templates/analysis" "$name"
-  local pkg
-  pkg=$(tr '[:upper:]._' '[:lower:]--' <<<"$name")
-  sed -i "s/__PROJECT_NAME__/$pkg/" "$name/pyproject.toml"
-  sed -i "s/__PROJECT_NAME__/$name/" "$name/README.md"
-  cp "$name/.env.example" "$name/.env"
-  (
-    cd "$name"
-    uv sync --quiet
-    git init --quiet
-    git add -A
-    git commit --quiet -m "Start $name from dataden template" 2>/dev/null || true
-  )
-  ok "Created ./$name"
-  cat <<EOF
-
-    cd $name
-    code .                   # open in VS Code (pick the .venv kernel for notebooks)
-    # fill in .env, then:
-    uv run scripts/query_sqlserver.py "SELECT TOP 10 name FROM sys.tables"
-    uv run scripts/read_pulsar.py
-    uv run scripts/explore_csv.py data/your-file.csv
-EOF
-}
-
 cmd_windows() {
   is_wsl || die "This only works inside WSL."
   have powershell.exe || die "powershell.exe not reachable from WSL (is Windows interop disabled?)."
@@ -166,7 +131,7 @@ cmd_uninstall() {
   step "Uninstall dataden setup"
   cat <<INFO
     This restores your previous ~/.zshrc and removes dataden's git include and the dataden command.
-    Installed tools stay (Homebrew packages, uv, ODBC driver, VS Code extensions), as do
+    Installed tools stay (Homebrew packages, uv, VS Code extensions), as do
     ~/.zshrc.local, your projects and this repo folder.
 INFO
   if [[ ${1:-} != --yes ]]; then
@@ -206,7 +171,6 @@ case "$cmd" in
   update)    cmd_update "$@" ;;
   install)   exec "$DATADEN_HOME/install.sh" "$@" ;;
   doctor)    cmd_doctor "$@" ;;
-  new)       cmd_new "$@" ;;
   add)       [[ -n ${1:-} ]] || die "Usage: dataden add PROFILE (${VALID_PROFILES[*]})"
              exec "$DATADEN_HOME/install.sh" --profile "$1" ;;
   windows)   cmd_windows "$@" ;;

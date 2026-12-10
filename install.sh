@@ -63,7 +63,6 @@ preflight() {
   . /etc/os-release
   [[ ${ID:-} == ubuntu ]] || die "This installer supports Ubuntu only (found: ${ID:-unknown})."
   [[ ${VERSION_ID:-} == 24.04 ]] || warn "Tested on Ubuntu 24.04; you have ${VERSION_ID:-?}. Continuing anyway."
-  UBUNTU_VERSION=$VERSION_ID
   if is_wsl; then ok "Ubuntu $VERSION_ID on WSL"; else warn "Not running in WSL: Windows-specific steps are skipped."; fi
 
   if ! sudo -n true 2>/dev/null; then
@@ -104,31 +103,6 @@ step_apt() {
   local n
   n=$(grep -oE '^[0-9]+ upgraded' "$LAST_OUTPUT" | cut -d' ' -f1 || true)
   if [[ ${n:-0} -gt 0 ]]; then ok "Ubuntu: $n package(s) updated"; else ok "Ubuntu packages up to date"; fi
-}
-
-step_sqlserver() {
-  step "SQL Server ODBC driver + sqlcmd"
-  if ! dpkg -s packages-microsoft-prod >/dev/null 2>&1; then
-    local tmp
-    tmp=$(mktemp -d)
-    run_quiet "Download Microsoft repo config" curl -fsSL -o "$tmp/packages-microsoft-prod.deb" \
-      "https://packages.microsoft.com/config/ubuntu/${UBUNTU_VERSION}/packages-microsoft-prod.deb"
-    run_quiet "Add Microsoft apt repo" sudo dpkg -i "$tmp/packages-microsoft-prod.deb"
-    rm -rf "$tmp"
-    run_quiet "apt update" sudo apt-get update
-  fi
-  local before after
-  before=$(dpkg-query -W -f='${Version}' msodbcsql18 2>/dev/null || true)
-  [[ -n $before ]] || info "Installing Microsoft ODBC Driver 18 (accepts the Microsoft EULA: https://aka.ms/odbc18eula)"
-  run_quiet "ODBC driver" sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y msodbcsql18 mssql-tools18
-  after=$(dpkg-query -W -f='${Version}' msodbcsql18)
-  if [[ -z $before ]]; then
-    ok "Installed ODBC Driver 18 for SQL Server ($after), sqlcmd and bcp"
-  elif [[ $before != "$after" ]]; then
-    ok "ODBC Driver 18 updated: $before -> $after"
-  else
-    ok "ODBC Driver 18 ($after), sqlcmd and bcp up to date"
-  fi
 }
 
 step_azure() {
@@ -317,7 +291,6 @@ finish() {
   Next:
     1. Close this terminal and open a new Ubuntu one (zsh + new prompt).
     2. On a Windows PC, run once:  dataden windows   (font, VS Code WSL extension, .wslconfig)
-    3. Start an analysis:          dataden new my-analysis && code my-analysis
 
   Keep everything current with:    dataden update   (the terminal reminds you when there's news)
   Details of this run:             $LOG_FILE
@@ -330,7 +303,6 @@ NEXT
 preflight
 setup_profiles
 step_apt
-step_sqlserver
 step_azure
 step_brew
 step_python
