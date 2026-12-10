@@ -2,4 +2,5 @@
 external-sources=true
 # SC2016: bin/dataden passes check commands in single quotes on purpose (evaluated later).
 # SC2088: "~/.zshrc" appears in messages for humans, not as a path.
-disable=SC2016,SC2088
+# SC2001: prefixing output lines with sed is clearer than ${var//...} here.
+disable=SC2016,SC2088,SC2001

@@ -32,7 +32,7 @@ _dataden() {
     'update:get the latest version and apply it'
     'doctor:check that everything works'
     'pulsar:look at Pulsar topics and messages (read-only)'
-    'spec:validate AsyncAPI/OpenAPI specs'
+    'spec:check or compare AsyncAPI/OpenAPI specs'
     'add:add an optional profile (azure, dev)'
     'windows:Windows setup: font, VS Code WSL extension, .wslconfig'
     'changelog:show what changed recently'
@@ -48,7 +48,7 @@ _dataden() {
   elif [[ $words[2] == pulsar && CURRENT == 3 ]]; then
     _values 'pulsar command' setup topics peek stats help
   elif [[ $words[2] == spec && CURRENT == 3 ]]; then
-    _values 'spec command' check
+    _values 'spec command' check diff help
   elif [[ $words[2] == spec ]]; then
     _files -g '*.(yaml|yml|json)'
   fi

@@ -9,6 +9,8 @@ source "$DATADEN_HOME/lib/common.sh"
 source "$DATADEN_HOME/lib/logo.sh"
 # shellcheck source=lib/pulsar.sh
 source "$DATADEN_HOME/lib/pulsar.sh"
+# shellcheck source=lib/spec.sh
+source "$DATADEN_HOME/lib/spec.sh"
 load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
 
@@ -19,7 +21,7 @@ dataden: a cozy den for your data (Ubuntu on WSL)
   dataden update            get the latest version and apply it (packages, patches, settings)
   dataden doctor            check that everything is installed and working
   dataden pulsar ...        look at Pulsar topics and messages, read-only (dataden pulsar help)
-  dataden spec check [FILE] validate AsyncAPI/OpenAPI specs (default: all in this folder)
+  dataden spec check|diff    validate specs, or see what changed vs main (dataden spec help)
   dataden add PROFILE       add an optional profile: ${VALID_PROFILES[*]}
   dataden windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
   dataden changelog         show what changed recently
@@ -132,60 +134,6 @@ cmd_windows() {
   (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$ltemp/setup.ps1")" "$@") || status=$?
   rm -rf "$ltemp"
   return "$status"
-}
-
-# --- API specs -------------------------------------------------------------------------
-spec_kind() {   # prints asyncapi / openapi for a spec file, nothing otherwise
-  head -c 8192 "$1" 2>/dev/null | grep -oE '^[[:space:]]*"?(asyncapi|openapi|swagger)"?[[:space:]]*:' | head -n 1 |
-    tr -d ' "\t:' | sed 's/swagger/openapi/'
-}
-
-cmd_spec() {
-  local sub=${1:-help}
-  shift || true
-  case $sub in
-    check) spec_check "$@" ;;
-    *) cat <<EOF
-dataden spec check [FILE...]   validate AsyncAPI and OpenAPI specs
-                               (no FILE: every spec in this folder and below)
-EOF
-       [[ $sub == help || $sub == -h || $sub == --help ]] || return 1 ;;
-  esac
-}
-
-spec_check() {
-  local files=() f kind rc failed=0 checked=0
-  if [[ $# -gt 0 ]]; then
-    files=("$@")
-  else
-    while IFS= read -r f; do
-      [[ -n $(spec_kind "$f") ]] && files+=("$f")
-    done < <(find . \( -name node_modules -o -name .git \) -prune -o -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) -print | sort)
-    [[ ${#files[@]} -gt 0 ]] || die "No AsyncAPI or OpenAPI files found under $(pwd)"
-  fi
-  for f in "${files[@]}"; do
-    [[ -f $f ]] || { fail "$f: file not found"; failed=$((failed + 1)); continue; }
-    kind=$(spec_kind "$f")
-    rc=0
-    case $kind in
-      asyncapi) run_quiet --soft "asyncapi validate $f" asyncapi validate "$f" || rc=$? ;;
-      openapi)  run_quiet --soft "vacuum lint $f" vacuum lint "$f" || rc=$? ;;
-      *) warn "$f: not an AsyncAPI or OpenAPI file, skipped"; continue ;;
-    esac
-    checked=$((checked + 1))
-    if [[ $rc -eq 0 ]]; then
-      ok "$f ($kind)"
-    else
-      fail "$f ($kind)"
-      sed 's/^/        /' "$LAST_OUTPUT" | grep -vE '^[[:space:]]*$' | head -n 25
-      failed=$((failed + 1))
-    fi
-  done
-  if [[ $failed -gt 0 ]]; then
-    fail "$failed of $((checked)) spec(s) have problems"
-    return 1
-  fi
-  ok "All $checked spec(s) valid"
 }
 
 cmd_uninstall() {

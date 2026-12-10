@@ -1,0 +1,35 @@
+asyncapi: 3.0.0
+info: {title: Orders, version: 2.0.0}
+channels:
+  orders:
+    address: orders.v1
+    messages:
+      OrderPlaced: {$ref: '#/components/messages/OrderPlaced'}
+      OrderCancelled: {$ref: '#/components/messages/OrderCancelled'}
+operations:
+  onOrder:
+    action: receive
+    channel: {$ref: '#/channels/orders'}
+components:
+  messages:
+    OrderPlaced:
+      payload:
+        type: object
+        required: [orderId, customer]
+        properties:
+          orderId: {type: string}
+          status: {type: string, enum: [NEW, PAID], description: Order status}
+          customer:
+            type: object
+            properties:
+              id: {type: integer}
+              vatNumber: {type: string}
+          lines:
+            type: array
+            items:
+              type: object
+              properties:
+                sku: {type: string}
+                qty: {type: integer}
+    OrderCancelled:
+      payload: {type: object, properties: {orderId: {type: string}}}

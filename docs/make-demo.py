@@ -17,7 +17,7 @@ from pathlib import Path
 import pyte
 from PIL import Image, ImageDraw, ImageFont
 
-COLS, ROWS = 118, 20
+COLS, ROWS = 96, 24
 FPS = 12
 MAX_IDLE = 1.6  # seconds; longer pauses (e.g. installing packages) are shortened
 

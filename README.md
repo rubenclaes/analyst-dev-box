@@ -48,6 +48,7 @@ That's it. Reopen Windows Terminal and VS Code once to see the new font.
 | `dataden pulsar peek TOPIC [N]` | Show the first N messages of a topic (`--latest` for the newest). Read-only. |
 | `dataden pulsar stats TOPIC` | Message count, size and backlog per subscription. |
 | `dataden spec check` | Validate every AsyncAPI and OpenAPI file in this folder. |
+| `dataden spec diff FILE` | What changed in an AsyncAPI spec compared with main, and whether it breaks consumers. |
 | `csv file.csv` | Scroll through a CSV file. |
 | `open .` | Open the current folder in Windows Explorer. |
 

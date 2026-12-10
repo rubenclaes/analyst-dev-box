@@ -20,6 +20,7 @@ dataden doctor
 # API specs, with the real asyncapi and vacuum CLIs: valid ones pass, broken ones fail.
 (cd ~/dataden/tests/specs/valid && dataden spec check)
 if dataden spec check ~/dataden/tests/specs/broken/orders.openapi.yaml; then echo 'broken spec passed'; exit 1; fi
+bash ~/dataden/tests/spec-diff-test.sh
 
 # Interactive zsh starts cleanly with the managed config.
 zsh -i -c 'echo "zsh ok: $DATADEN_HOME"; type csv >/dev/null'
