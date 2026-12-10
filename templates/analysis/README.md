@@ -24,8 +24,8 @@ csvsql data/file.csv 'select count(*) from t'   # quick SQL on a CSV from the te
 
 ## Notes
 
-- **SQL Server login types:** the example uses a SQL login from `.env`. Windows (integrated)
-  authentication from WSL needs Kerberos setup. Ask your admin if your server only allows Windows logins.
-  Inside VS Code you can also use the **SQL Server** extension (sidebar) to browse and query.
+- **SQL Server logins:** the scripts use a **SQL login** from `.env`. Windows logins don't work from
+  Ubuntu. For those servers, query in SSMS on Windows, export to CSV into `data/` (reachable from
+  Windows at `\\wsl$\Ubuntu-24.04\home\<you>\...`) and continue here with DuckDB/pandas.
 - **Pulsar:** `read_pulsar.py` uses a *reader*, so it never acknowledges or removes messages
   and doesn't create a subscription. It's safe to run against shared topics.

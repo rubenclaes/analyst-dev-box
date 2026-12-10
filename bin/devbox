@@ -139,7 +139,17 @@ cmd_windows() {
   is_wsl || die "This only works inside WSL."
   have powershell.exe || die "powershell.exe not reachable from WSL (is Windows interop disabled?)."
   step "Running Windows setup (a Windows prompt may ask for permission)"
-  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$DEVBOX_HOME/windows/setup.ps1")" "$@")
+  # Windows won't run scripts directly from the Linux filesystem (\\wsl.localhost\...),
+  # so copy them to the Windows temp folder first.
+  local wtemp ltemp status=0
+  wtemp=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
+  [[ -n $wtemp ]] || die "Could not find the Windows temp folder."
+  ltemp="$(wslpath "$wtemp")/analyst-dev-box"
+  rm -rf "$ltemp" && mkdir -p "$ltemp"
+  cp "$DEVBOX_HOME"/windows/* "$ltemp/"
+  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$ltemp/setup.ps1")" "$@") || status=$?
+  rm -rf "$ltemp"
+  return "$status"
 }
 
 cmd=${1:-help}

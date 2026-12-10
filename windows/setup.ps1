@@ -1,6 +1,7 @@
 # analyst-dev-box: Windows-side setup. Run from Ubuntu with:  devbox windows
 # Installs (per user, no admin needed): VS Code if missing, the VS Code WSL extension,
-# JetBrainsMono Nerd Font (icons in prompt and `ls`), and a default %USERPROFILE%\.wslconfig if you have none.
+# JetBrainsMono Nerd Font (icons in prompt and `ls`) selected in Windows Terminal and the VS Code terminal,
+# and a default %USERPROFILE%\.wslconfig if you have none.
 # Safe to re-run.
 param(
     [switch]$SkipVSCode,
@@ -15,6 +16,7 @@ function Ok($msg)   { Write-Host "    + $msg" -ForegroundColor Green }
 function Warn($msg) { Write-Host "    ! $msg" -ForegroundColor Yellow }
 
 $FontFamily = 'JetBrainsMono Nerd Font'
+. (Join-Path $PSScriptRoot 'settings-helpers.ps1')
 
 # --- VS Code + WSL extension -------------------------------------------------------
 if (-not $SkipVSCode) {
@@ -77,10 +79,30 @@ if (-not $SkipWslConfig) {
     }
 }
 
-# --- Manual steps -------------------------------------------------------------------
-Step 'Two clicks left (one time)'
-Write-Host @"
-    1. Windows Terminal: Settings > Ubuntu-24.04 > Appearance > Font face > "$FontFamily"
-    2. VS Code: Ctrl+, > search "terminal font" > Terminal > Integrated: Font Family > $FontFamily
-    Then close and reopen Windows Terminal and VS Code.
-"@
+# --- Use the font in Windows Terminal and VS Code ----------------------------------------
+if (-not $SkipFont) {
+    Step "Terminal font: $FontFamily"
+    $manual = @()
+    $wtFiles = @(Get-WindowsTerminalSettingsPaths)
+    if ($wtFiles.Count -eq 0) {
+        Warn 'Windows Terminal settings not found (open Windows Terminal once, then re-run devbox windows)'
+    }
+    foreach ($f in $wtFiles) {
+        switch (Set-WindowsTerminalFont $f $FontFamily) {
+            'set'  { Ok 'Windows Terminal: font set for all profiles (backup saved next to settings.json)' }
+            'kept' { Ok 'Windows Terminal: kept the font you already chose' }
+            default { $manual += "Windows Terminal: Settings > Defaults > Appearance > Font face > $FontFamily" }
+        }
+    }
+    $vscodeSettings = Join-Path $env:APPDATA 'Code\User\settings.json'
+    switch (Set-VSCodeTerminalFont $vscodeSettings $FontFamily) {
+        'set'  { Ok 'VS Code: terminal font set' }
+        'kept' { Ok 'VS Code: kept the terminal font you already chose' }
+        default { $manual += "VS Code: Ctrl+, > search 'terminal font' > Terminal > Integrated: Font Family > $FontFamily" }
+    }
+    if ($manual.Count -gt 0) {
+        Step 'One manual step (your settings file has comments the script will not touch)'
+        $manual | ForEach-Object { Write-Host "    - $_" }
+    }
+    Write-Host "`n    Close and reopen Windows Terminal and VS Code to see the icons."
+}

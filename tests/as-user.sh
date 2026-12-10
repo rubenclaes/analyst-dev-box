@@ -4,8 +4,7 @@ set -euxo pipefail
 export DEVBOX_GIT_NAME="CI Test" DEVBOX_GIT_EMAIL="ci@example.invalid"
 
 cd ~/analyst-dev-box
-time ./install.sh --yes
-time ./install.sh --yes            # second run must also succeed (re-runnable)
+time ./install.sh --yes            # bootstrap.sh already installed once: this proves re-runs work
 
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 export PATH="$HOME/.local/bin:$PATH"

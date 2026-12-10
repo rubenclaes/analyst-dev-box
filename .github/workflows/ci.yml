@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck install.sh bin/devbox lib/common.sh tests/*.sh
+        run: shellcheck bootstrap.sh install.sh bin/devbox lib/common.sh tests/*.sh
       - name: zsh syntax
         run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
       - name: JSON valid
@@ -25,16 +25,24 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Install on a clean Ubuntu 24.04 container (twice)
+      - name: Install via bootstrap.sh on a clean Ubuntu 24.04 container, then re-run
         run: docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/container-test.sh
 
   powershell:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Parse windows/setup.ps1
+      - name: Parse Windows scripts
         shell: pwsh
         run: |
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/windows/setup.ps1", [ref]$null, [ref]$errors) | Out-Null
-          if ($errors) { $errors; exit 1 }
+          foreach ($f in Get-ChildItem windows, tests -Filter *.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors; exit 1 }
+          }
+      - name: Settings tests (Windows PowerShell 5.1, what `devbox windows` uses)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-settings.Tests.ps1
+      - name: Settings tests (PowerShell 7)
+        shell: pwsh
+        run: ./tests/windows-settings.Tests.ps1

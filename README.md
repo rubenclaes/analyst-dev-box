@@ -13,7 +13,7 @@ devbox new NAME   # start a new analysis project
 
 | Area | Tools |
 |---|---|
-| **SQL Server** | Microsoft ODBC Driver 18, `sqlcmd`/`bcp`, the VS Code *SQL Server* extension, `pyodbc` in projects |
+| **SQL Server** | Microsoft ODBC Driver 18, `sqlcmd`/`bcp`, the VS Code *SQL Server* extension, `pyodbc` in projects ([which login works where](#sql-server-logins)) |
 | **Pulsar** | `pulsar-client` in projects + a read-only script to peek at topics |
 | **CSV / Excel** | DuckDB (`csvsql file.csv 'select ...'`), `csvlens` viewer, Rainbow CSV + Data Wrangler in VS Code |
 | **Python** | `uv` (Python 3.13, per-project virtualenvs), Jupyter, Ruff, Pylance |
@@ -35,40 +35,36 @@ winget install --id Microsoft.VisualStudioCode --exact --scope user
 
 Restart if asked. Open **Ubuntu** from the Start menu and choose a Linux username and password.
 
-### 2. Ubuntu: get the repo
+### 2. Ubuntu: one command
 
-You need access to this private repo on GitHub (ask the owner for an invite). Then in the **Ubuntu** terminal:
-
-```bash
-sudo apt update && sudo apt install -y gh
-gh auth login            # GitHub.com > HTTPS > Login with a web browser
-gh repo clone rubenclaes/analyst-dev-box ~/analyst-dev-box
-```
-
-### 3. Ubuntu: run the installer
+In the **Ubuntu** terminal:
 
 ```bash
-~/analyst-dev-box/install.sh
+curl -fsSL https://raw.githubusercontent.com/rubenclaes/analyst-dev-box/main/bootstrap.sh | bash
 ```
 
-It asks for your Linux password once (for `sudo`) and your name/email for git commits.
-Optional extras: `~/analyst-dev-box/install.sh --profile azure` (or `azure,dev`).
+It downloads this repo to `~/analyst-dev-box` and runs the installer. It asks for your Linux password once
+(for `sudo`) and your name/email for git commits. Takes about 5–10 minutes.
 
-### 4. Windows side: fonts and VS Code WSL extension
+Want the optional extras? Add a profile: `... | bash -s -- --profile azure` (or `azure,dev`).
 
-Open a **new** Ubuntu terminal, then:
+### 3. Windows side: font, VS Code WSL extension
+
+Open a **new** Ubuntu terminal (you now get zsh and the new prompt), then:
 
 ```bash
 devbox windows
 ```
 
-Follow the two "click" steps it prints (choose the font in Windows Terminal and VS Code).
-Without the font, icons in the prompt and `ls` show as boxes.
+This installs the JetBrainsMono Nerd Font and selects it in Windows Terminal and the VS Code terminal,
+unless you already picked a font yourself. It saves a backup of each settings file before changing it.
+Reopen Windows Terminal and VS Code afterwards; without the font, icons show as boxes.
 
-### 5. Check
+### 4. Check
 
 ```bash
 devbox doctor
+gh auth login     # optional: only needed to work with GitHub repos
 ```
 
 ## Daily use
@@ -99,6 +95,18 @@ Handy shell commands:
 **Keep your files inside Ubuntu** (`~/...`), not on `C:\` (`/mnt/c/...`). It's many times faster.
 From Windows Explorer you reach them at `\\wsl$\Ubuntu-24.04\home\<you>`.
 
+## SQL Server logins
+
+| Your login | From Windows (SSMS, Excel, Power BI) | From Ubuntu (Python, `sqlcmd`, VS Code in WSL) |
+|---|---|---|
+| **SQL login** (user + password) | ✅ | ✅ put it in the project's `.env` |
+| **Windows login** (your Windows account) | ✅ | ❌ needs Kerberos, which this repo deliberately doesn't set up |
+
+If your servers only allow Windows logins, keep querying them from Windows tools.
+To use the data in Python, export it from SSMS (or Excel) to CSV, put the file in the project's `data/` folder,
+and continue with DuckDB/pandas. You can reach Ubuntu files from Windows at `\\wsl$\Ubuntu-24.04\home\<you>`.
+Ask for a read-only SQL login if you need queries straight from Python.
+
 ## Updating
 
 ```bash
@@ -126,11 +134,11 @@ If you already had a `~/.zshrc`, the installer moved it to `~/.zshrc.pre-devbox.
 
 | Problem | Fix |
 |---|---|
-| Icons look like boxes `□` | Run `devbox windows`, then set the font in Windows Terminal / VS Code |
+| Icons look like boxes `□` | Run `devbox windows`, then reopen Windows Terminal / VS Code |
 | `code: command not found` | Install VS Code on Windows, open a new Ubuntu terminal, `devbox update` |
 | No internet inside Ubuntu on VPN | Uncomment `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`, then `wsl --shutdown` |
 | SQL Server: certificate error | Set `SQLSERVER_TRUST_CERT=yes` in the project's `.env` (internal servers) |
-| SQL Server: only Windows logins allowed | Windows authentication from Linux needs Kerberos; ask your admin for a SQL login |
+| SQL Server: only Windows logins allowed | Query from Windows tools and export to CSV, or ask for a SQL login. See [SQL Server logins](#sql-server-logins) |
 | Anything else | `devbox doctor`, then `devbox update` |
 
 ## For maintainers
@@ -139,4 +147,5 @@ If you already had a `~/.zshrc`, the installer moved it to `~/.zshrc.pre-devbox.
   Everyone gets it on their next `devbox update`.
 - Everything must be **re-runnable**: check before changing.
 - CI (`.github/workflows/ci.yml`) installs from scratch twice in a clean Ubuntu 24.04 container on every push and weekly.
-- Never commit personal data: no names, emails, hostnames, tokens or company-internal URLs.
+- **This repo is public.** Never commit personal or company data: no names, emails, hostnames, server
+  names, tokens or internal URLs. Connection details belong in each project's git-ignored `.env`.
