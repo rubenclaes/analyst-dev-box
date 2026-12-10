@@ -1,14 +1,14 @@
 [project]
 name = "__PROJECT_NAME__"
 version = "0.1.0"
-description = "Analysis project created with analyst-dev-box"
+description = "Analysis project created with dataden"
 requires-python = ">=3.12"
 dependencies = [
     "duckdb",          # SQL on CSV / Parquet / DataFrames
     "pandas",
     "matplotlib",      # charts: df.plot(...)
     "openpyxl",        # read/write .xlsx with pandas
-    "pyodbc",          # SQL Server (uses ODBC Driver 18 installed by devbox)
+    "pyodbc",          # SQL Server (uses ODBC Driver 18 installed by dataden)
     "pulsar-client",   # Apache Pulsar
     "python-dotenv",   # loads connection settings from .env
 ]

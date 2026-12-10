@@ -1,4 +1,4 @@
-# Optional developer profile: ./install.sh --profile dev  (or: devbox add dev)
+# Optional developer profile: ./install.sh --profile dev  (or: dataden add dev)
 
 brew "node"
 brew "pnpm"

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# analyst-dev-box installer for Ubuntu on WSL.
+# dataden installer for Ubuntu on WSL.
 # Safe to re-run: every step checks first and only changes what is missing or outdated.
-# `devbox update` pulls the latest repo version and runs this script again.
+# `dataden update` pulls the latest repo version and runs this script again.
 set -euo pipefail
 
-DEVBOX_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+DATADEN_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=lib/common.sh
-source "$DEVBOX_HOME/lib/common.sh"
+source "$DATADEN_HOME/lib/common.sh"
+# shellcheck source=lib/logo.sh
+source "$DATADEN_HOME/lib/logo.sh"
 
 usage() {
   cat <<EOF
@@ -15,11 +17,11 @@ Usage: ./install.sh [options]
   -p, --profile LIST   add optional profiles (comma separated): ${VALID_PROFILES[*]}
                          azure  Azure CLI (az)
                          dev    Node, Java, Go, kubectl + developer VS Code extensions
-  -y, --yes            never prompt (git name/email from DEVBOX_GIT_NAME / DEVBOX_GIT_EMAIL)
+  -y, --yes            never prompt (git name/email from DATADEN_GIT_NAME / DATADEN_GIT_EMAIL)
       --skip-vscode    don't install VS Code extensions or settings
   -h, --help           show this help
 
-Profiles are remembered, so later runs and 'devbox update' keep them.
+Profiles are remembered, so later runs and 'dataden update' keep them.
 EOF
 }
 
@@ -38,11 +40,13 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -t 0 ]] || ASSUME_YES=1
 
+[[ -n ${DATADEN_LOGO_SHOWN:-} ]] || show_logo
+
 START_SECONDS=$SECONDS
 FIRST_RUN=0
 [[ -f $STATE_DIR/installed ]] || FIRST_RUN=1
 mkdir -p "$(dirname "$LOG_FILE")"
-printf 'analyst-dev-box install, %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" >"$LOG_FILE"
+printf 'dataden install, %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" >"$LOG_FILE"
 LAST_OUTPUT=$(mktemp)
 SUDO_KEEPALIVE_PID=""
 cleanup() {
@@ -67,7 +71,7 @@ preflight() {
   fi
   sudo -v || die "sudo is required."
   # Keep sudo alive until this script exits (Homebrew and apt can take a while).
-  # Its output is detached so it never holds a pipe (e.g. `devbox update | tee`) open.
+  # Its output is detached so it never holds a pipe (e.g. `dataden update | tee`) open.
   ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) >/dev/null 2>&1 &
   SUDO_KEEPALIVE_PID=$!
 }
@@ -92,7 +96,7 @@ apt_install() {
 step_apt() {
   step "System packages (apt)"
   local pkgs=()
-  mapfile -t pkgs < <(read_list "$DEVBOX_HOME/packages/apt.txt")
+  mapfile -t pkgs < <(read_list "$DATADEN_HOME/packages/apt.txt")
   run_quiet "apt update" sudo apt-get update
   apt_install "${pkgs[@]}"
   info "Applying Ubuntu security and bug-fix updates..."
@@ -153,8 +157,8 @@ step_brew() {
   load_brew
   export HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1
   run_quiet --soft "brew update" brew update || warn "Could not refresh Homebrew (offline?); using cached package info"
-  brew_bundle "$DEVBOX_HOME/packages/Brewfile.base"
-  if has_profile dev; then brew_bundle "$DEVBOX_HOME/packages/Brewfile.dev"; fi
+  brew_bundle "$DATADEN_HOME/packages/Brewfile.base"
+  if has_profile dev; then brew_bundle "$DATADEN_HOME/packages/Brewfile.dev"; fi
   run_quiet --soft "brew cleanup" brew cleanup || true
 }
 
@@ -214,7 +218,7 @@ link() {
   if [[ -L $dst && $(readlink -f "$dst") == "$(readlink -f "$src")" ]]; then return 0; fi
   if [[ -e $dst || -L $dst ]]; then
     local backup
-    backup="$dst.pre-devbox.$(date +%Y%m%d%H%M%S)"
+    backup="$dst.pre-dataden.$(date +%Y%m%d%H%M%S)"
     mv "$dst" "$backup"
     warn "Moved your existing $(basename "$dst") to $backup (copy anything you need into ~/.zshrc.local)"
   fi
@@ -224,15 +228,15 @@ link() {
 
 step_dotfiles() {
   step "Shell and git configuration"
-  link "$DEVBOX_HOME/dotfiles/zshrc" "$HOME/.zshrc"
-  link "$DEVBOX_HOME/bin/devbox" "$HOME/.local/bin/devbox"
+  link "$DATADEN_HOME/dotfiles/zshrc" "$HOME/.zshrc"
+  link "$DATADEN_HOME/bin/dataden" "$HOME/.local/bin/dataden"
   if [[ ! -f $HOME/.zshrc.local ]]; then
-    cp "$DEVBOX_HOME/dotfiles/zshrc.local.example" "$HOME/.zshrc.local"
+    cp "$DATADEN_HOME/dotfiles/zshrc.local.example" "$HOME/.zshrc.local"
   fi
   ok "~/.zshrc -> repo (your own settings go in ~/.zshrc.local)"
 
   # Shared git defaults are included from the repo; identity stays in ~/.gitconfig.
-  local inc="$DEVBOX_HOME/dotfiles/gitconfig"
+  local inc="$DATADEN_HOME/dotfiles/gitconfig"
   if ! git config --global --get-all include.path 2>/dev/null | grep -qxF "$inc"; then
     git config --global --add include.path "$inc"
   fi
@@ -240,12 +244,12 @@ step_dotfiles() {
   name=$(git config --global user.name || true)
   email=$(git config --global user.email || true)
   if [[ -z $name ]]; then
-    name=${DEVBOX_GIT_NAME:-}
+    name=${DATADEN_GIT_NAME:-}
     if [[ -z $name && $ASSUME_YES -eq 0 ]]; then read -rp "    Your full name for git commits: " name; fi
     [[ -n $name ]] && git config --global user.name "$name"
   fi
   if [[ -z $email ]]; then
-    email=${DEVBOX_GIT_EMAIL:-}
+    email=${DATADEN_GIT_EMAIL:-}
     if [[ -z $email && $ASSUME_YES -eq 0 ]]; then read -rp "    Your email for git commits: " email; fi
     [[ -n $email ]] && git config --global user.email "$email"
   fi
@@ -265,11 +269,11 @@ step_vscode() {
   [[ $SKIP_VSCODE -eq 0 ]] || return 0
   step "VS Code (WSL side)"
   if ! have code; then
-    warn "'code' not found. Install VS Code on Windows (see README), open a new Ubuntu terminal, then run: devbox update"
+    warn "'code' not found. Install VS Code on Windows (see README), open a new Ubuntu terminal, then run: dataden update"
     return 0
   fi
-  local lists=("$DEVBOX_HOME/packages/vscode-extensions.base.txt")
-  has_profile dev && lists+=("$DEVBOX_HOME/packages/vscode-extensions.dev.txt")
+  local lists=("$DATADEN_HOME/packages/vscode-extensions.base.txt")
+  has_profile dev && lists+=("$DATADEN_HOME/packages/vscode-extensions.dev.txt")
   local installed want ext added=0
   installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
   want=$(cat "${lists[@]}" | sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u)
@@ -283,7 +287,7 @@ step_vscode() {
   ok "VS Code extensions present ($added newly installed)"
 
   # Machine settings apply only to this WSL distro; the user's own keys win.
-  local machine="$HOME/.vscode-server/data/Machine/settings.json" defaults="$DEVBOX_HOME/vscode/machine-settings.json"
+  local machine="$HOME/.vscode-server/data/Machine/settings.json" defaults="$DATADEN_HOME/vscode/machine-settings.json"
   mkdir -p "$(dirname "$machine")"
   if [[ ! -s $machine ]]; then
     cp "$defaults" "$machine"
@@ -306,16 +310,16 @@ finish() {
   local elapsed=$((SECONDS - START_SECONDS))
   touch "$STATE_DIR/installed"
   step "Done in $((elapsed / 60))m $((elapsed % 60))s"
-  "$DEVBOX_HOME/bin/devbox" doctor --quiet || true
+  "$DATADEN_HOME/bin/dataden" doctor --quiet || true
   if [[ $FIRST_RUN -eq 1 ]]; then
     cat <<NEXT
 
   Next:
     1. Close this terminal and open a new Ubuntu one (zsh + new prompt).
-    2. On a Windows PC, run once:  devbox windows   (font, VS Code WSL extension, .wslconfig)
-    3. Start an analysis:          devbox new my-analysis && code my-analysis
+    2. On a Windows PC, run once:  dataden windows   (font, VS Code WSL extension, .wslconfig)
+    3. Start an analysis:          dataden new my-analysis && code my-analysis
 
-  Keep everything current with:    devbox update   (the terminal reminds you when there's news)
+  Keep everything current with:    dataden update   (the terminal reminds you when there's news)
   Details of this run:             $LOG_FILE
 NEXT
   else

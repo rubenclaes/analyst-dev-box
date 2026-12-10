@@ -14,11 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck bootstrap.sh install.sh bin/devbox lib/common.sh tests/*.sh
+        run: shellcheck bootstrap.sh install.sh bin/dataden lib/*.sh tests/*.sh docs/*.sh
       - name: zsh syntax
         run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
       - name: JSON valid
-        run: jq -e . vscode/machine-settings.json dotfiles/devbox.omp.json >/dev/null
+        run: jq -e . vscode/machine-settings.json dotfiles/dataden.omp.json >/dev/null
 
   fresh-install:
     runs-on: ubuntu-24.04
@@ -40,7 +40,7 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
             if ($errors) { $errors; exit 1 }
           }
-      - name: Settings tests (Windows PowerShell 5.1, what `devbox windows` uses)
+      - name: Settings tests (Windows PowerShell 5.1, what `dataden windows` uses)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-settings.Tests.ps1
       - name: Settings tests (PowerShell 7)

@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\windows\settings-helpers.ps1')
 
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("devbox-test-" + [guid]::NewGuid())
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("dataden-test-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $failures = 0
 function Assert($cond, $msg) {
@@ -37,7 +37,7 @@ try {
     Assert ($r.profiles.list[0].name -eq 'Ubuntu-24.04') 'WT: profiles kept'
     Assert ($r.'$schema' -eq 'https://aka.ms/terminal-profiles-schema') 'WT: $schema URL intact'
     Assert ((Get-Content $wt -Raw) -match '"actions":\s*\[') 'WT: single-item array stays an array'
-    Assert (@(Get-ChildItem $tmp -Filter 'wt.json.devbox-backup-*').Count -eq 1) 'WT: backup created'
+    Assert (@(Get-ChildItem $tmp -Filter 'wt.json.dataden-backup-*').Count -eq 1) 'WT: backup created'
 
     # 2. Running again keeps the (now present) font and doesn't write.
     $before = Get-Content $wt -Raw

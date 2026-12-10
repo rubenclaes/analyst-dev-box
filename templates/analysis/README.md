@@ -1,6 +1,6 @@
 # __PROJECT_NAME__
 
-Analysis project created with `devbox new`.
+Analysis project created with `dataden new`.
 
 ## Layout
 

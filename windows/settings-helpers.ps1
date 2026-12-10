@@ -1,7 +1,7 @@
 # Helpers to set the terminal font in Windows Terminal and VS Code settings.
 # Rules: never override a font the user already chose, keep a backup before writing,
 # and give up (return 'manual') if the file can't be parsed safely.
-# Works in Windows PowerShell 5.1 (what `devbox windows` runs) and PowerShell 7.
+# Works in Windows PowerShell 5.1 (what `dataden windows` runs) and PowerShell 7.
 
 function Read-JsonLoose([string]$Path) {
     $raw = [IO.File]::ReadAllText($Path)
@@ -12,7 +12,7 @@ function Read-JsonLoose([string]$Path) {
 
 function Write-JsonWithBackup([string]$Path, $Object) {
     if (Test-Path $Path) {
-        Copy-Item $Path ("$Path.devbox-backup-" + (Get-Date -Format 'yyyyMMddHHmmss')) -Force
+        Copy-Item $Path ("$Path.dataden-backup-" + (Get-Date -Format 'yyyyMMddHHmmss')) -Force
     }
     $json = $Object | ConvertTo-Json -Depth 64
     [IO.File]::WriteAllText($Path, $json, (New-Object System.Text.UTF8Encoding $false))

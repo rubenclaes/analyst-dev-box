@@ -1,4 +1,4 @@
-# Installed for everyone. `devbox update` installs new entries and upgrades existing ones.
+# Installed for everyone. `dataden update` installs new entries and upgrades existing ones.
 
 # --- Shell & terminal -------------------------------------------------------
 brew "oh-my-posh"   # prompt

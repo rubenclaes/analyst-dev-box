@@ -12,6 +12,6 @@ echo 'analyst ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/analyst
 
 # Install exactly like the README's one-liner, but from this checkout instead of GitHub.
 su - analyst -c 'git config --global --add safe.directory "*"'   # /src belongs to another user
-su - analyst -c 'DEVBOX_REPO=/src DEVBOX_GIT_NAME="CI Test" DEVBOX_GIT_EMAIL=ci@example.invalid bash /src/bootstrap.sh --yes </dev/null'
+su - analyst -c 'DATADEN_REPO=/src DATADEN_GIT_NAME="CI Test" DATADEN_GIT_EMAIL=ci@example.invalid bash /src/bootstrap.sh --yes </dev/null'
 
-su - analyst -c 'bash ~/analyst-dev-box/tests/as-user.sh'
+su - analyst -c 'bash ~/dataden/tests/as-user.sh'

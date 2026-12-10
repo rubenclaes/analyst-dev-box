@@ -1,8 +1,8 @@
-# Managed by analyst-dev-box. ~/.zshrc is a symlink to this file and changes on `devbox update`.
+# Managed by dataden. ~/.zshrc is a symlink to this file and changes on `dataden update`.
 # Put your own settings, aliases and secrets-free exports in ~/.zshrc.local instead.
 
 # Repo location, resolved through the symlink (no hardcoded paths).
-export DEVBOX_HOME="${${(%):-%x}:A:h:h}"
+export DATADEN_HOME="${${(%):-%x}:A:h:h}"
 
 # --- PATH ---------------------------------------------------------------------
 if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
@@ -21,13 +21,13 @@ fi
 # --- oh-my-zsh ----------------------------------------------------------------
 export ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME=""                           # the prompt comes from oh-my-posh below
-zstyle ':omz:update' mode disabled     # `devbox update` updates oh-my-zsh
+zstyle ':omz:update' mode disabled     # `dataden update` updates oh-my-zsh
 # zsh-syntax-highlighting must load before zsh-history-substring-search.
 plugins=(git zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search)
 [[ -f $ZSH/oh-my-zsh.sh ]] && source "$ZSH/oh-my-zsh.sh"
 
-# Tab completion for the devbox command.
-_devbox() {
+# Tab completion for the dataden command.
+_dataden() {
   local -a cmds=(
     'update:get the latest version and apply it'
     'doctor:check that everything works'
@@ -36,16 +36,17 @@ _devbox() {
     'windows:Windows setup: font, VS Code WSL extension, .wslconfig'
     'changelog:show what changed recently'
     'version:show the installed version'
-    'uninstall:remove devbox setup, restore previous ~/.zshrc'
+    'uninstall:remove dataden setup, restore previous ~/.zshrc'
+    'logo:show the logo again'
     'help:show help'
   )
   if (( CURRENT == 2 )); then
-    _describe 'devbox command' cmds
+    _describe 'dataden command' cmds
   elif [[ $words[2] == add ]]; then
     _values 'profile' azure dev
   fi
 }
-(( $+functions[compdef] )) && compdef _devbox devbox
+(( $+functions[compdef] )) && compdef _dataden dataden
 
 # Up/Down arrows search history for what you've typed so far.
 if (( $+widgets[history-substring-search-up] )); then
@@ -60,7 +61,7 @@ setopt HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE SHARE_HISTORY   # start a command 
 
 # --- Prompt ---------------------------------------------------------------------
 if (( $+commands[oh-my-posh] )); then
-  eval "$(oh-my-posh init zsh --config "$DEVBOX_HOME/dotfiles/devbox.omp.json")"
+  eval "$(oh-my-posh init zsh --config "$DATADEN_HOME/dotfiles/dataden.omp.json")"
 fi
 
 # --- Tools ----------------------------------------------------------------------
@@ -100,19 +101,34 @@ csvsql() {
   duckdb -c "create view t as select * from read_csv_auto('$1'); $2"
 }
 
+# --- Welcome logo ----------------------------------------------------------------------
+# Animated logo in the first terminal of the day. DATADEN_LOGO=always|never in ~/.zshrc.local to change.
+if [[ -t 1 && ${DATADEN_LOGO:-daily} != never ]] && (( $+commands[dataden] )); then
+  zmodload -F zsh/datetime b:strftime p:EPOCHSECONDS
+  () {
+    local stamp="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/last-logo" today
+    strftime -s today '%F' $EPOCHSECONDS
+    if [[ $DATADEN_LOGO == always || ! -f $stamp || $(<$stamp) != $today ]]; then
+      mkdir -p "${stamp:h}" && print -r -- $today >| $stamp
+      dataden logo
+    fi
+  }
+fi
+
 # --- Update reminder --------------------------------------------------------------------
 # Checks GitHub at most once a day, in the background, and never prompts for a password.
-_devbox_update_check() {
-  local stamp="${XDG_CACHE_HOME:-$HOME/.cache}/analyst-dev-box/last-fetch" behind
+_dataden_update_check() {
+  local stamp="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/last-fetch" behind
   if [[ ! -f $stamp || -n $(find "$stamp" -mmin +1440 2>/dev/null) ]]; then
     mkdir -p "${stamp:h}" && touch "$stamp"
-    ( GIT_TERMINAL_PROMPT=0 git -C "$DEVBOX_HOME" fetch --quiet &>/dev/null & )
+    ( GIT_TERMINAL_PROMPT=0 git -C "$DATADEN_HOME" fetch --quiet &>/dev/null & )
   fi
-  behind=$(git -C "$DEVBOX_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null)
-  (( ${behind:-0} > 0 )) && print -P "%F{yellow}analyst-dev-box: $behind update(s) available. Run: devbox update%f"
+  behind=$(git -C "$DATADEN_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null)
+  (( ${behind:-0} > 0 )) && print -P "%F{yellow}dataden: $behind update(s) available. Run: dataden update%f"
   return 0
 }
-_devbox_update_check
+_dataden_update_check
 
-# --- Personal overrides (never touched by devbox) --------------------------------------
-[[ -f $HOME/.zshrc.local ]] && source "$HOME/.zshrc.local"
+# --- Personal overrides (never touched by dataden) --------------------------------------
+if [[ -f $HOME/.zshrc.local ]]; then source "$HOME/.zshrc.local"; fi
+true   # start every new shell with a clean exit status (no red first prompt)

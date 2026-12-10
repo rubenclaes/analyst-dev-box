@@ -1,47 +1,52 @@
 #!/usr/bin/env bash
-# devbox: keep the analyst dev box installed, updated and healthy.
+# dataden: keep your data den installed, updated and healthy.
 set -euo pipefail
 
-DEVBOX_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+DATADEN_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 # shellcheck source=lib/common.sh
-source "$DEVBOX_HOME/lib/common.sh"
+source "$DATADEN_HOME/lib/common.sh"
+# shellcheck source=lib/logo.sh
+source "$DATADEN_HOME/lib/logo.sh"
 load_brew
 
 usage() {
   cat <<EOF
-devbox: analyst dev box for WSL
+dataden: a cozy den for your data (Ubuntu on WSL)
 
-  devbox update            get the latest version and apply it (packages, patches, settings)
-  devbox doctor            check that everything is installed and working
-  devbox new NAME          start a new analysis project (SQL Server, Pulsar, CSV, notebooks)
-  devbox add PROFILE       add an optional profile: ${VALID_PROFILES[*]}
-  devbox windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
-  devbox changelog         show what changed recently
-  devbox version           show the installed version
-  devbox uninstall         remove devbox's shell/git setup and restore your previous ~/.zshrc
+  dataden update            get the latest version and apply it (packages, patches, settings)
+  dataden doctor            check that everything is installed and working
+  dataden new NAME          start a new analysis project (SQL Server, Pulsar, CSV, notebooks)
+  dataden add PROFILE       add an optional profile: ${VALID_PROFILES[*]}
+  dataden windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
+  dataden changelog         show what changed recently
+  dataden version           show the installed version
+  dataden logo              show the logo again (because why not)
+  dataden uninstall         remove dataden's shell/git setup and restore your previous ~/.zshrc
 
-Repo: $DEVBOX_HOME
+Repo: $DATADEN_HOME
 EOF
 }
 
 cmd_update() {
-  step "Fetching the latest analyst-dev-box"
+  show_logo
+  export DATADEN_LOGO_SHOWN=1   # install.sh runs next; don't show the logo twice
+  step "Fetching the latest dataden"
   local before after
-  before=$(git -C "$DEVBOX_HOME" rev-parse HEAD)
-  if [[ -n $(git -C "$DEVBOX_HOME" status --porcelain) ]]; then
-    warn "You have local edits in $DEVBOX_HOME; skipping the download, applying your local version."
-    warn "To undo your edits: git -C \"$DEVBOX_HOME\" stash"
-  elif ! git -C "$DEVBOX_HOME" pull --quiet --ff-only; then
+  before=$(git -C "$DATADEN_HOME" rev-parse HEAD)
+  if [[ -n $(git -C "$DATADEN_HOME" status --porcelain) ]]; then
+    warn "You have local edits in $DATADEN_HOME; skipping the download, applying your local version."
+    warn "To undo your edits: git -C \"$DATADEN_HOME\" stash"
+  elif ! git -C "$DATADEN_HOME" pull --quiet --ff-only; then
     warn "Could not download updates (offline or not logged in to GitHub?); applying the current version."
   fi
-  after=$(git -C "$DEVBOX_HOME" rev-parse HEAD)
+  after=$(git -C "$DATADEN_HOME" rev-parse HEAD)
   if [[ $before != "$after" ]]; then
     ok "Updated. What's new:"
-    git -C "$DEVBOX_HOME" --no-pager log --format='      - %s' "$before..$after"
+    git -C "$DATADEN_HOME" --no-pager log --format='      - %s' "$before..$after"
   else
     ok "Already on the latest version"
   fi
-  exec "$DEVBOX_HOME/install.sh" "$@"
+  exec "$DATADEN_HOME/install.sh" "$@"
 }
 
 cmd_doctor() {
@@ -54,7 +59,7 @@ cmd_doctor() {
     if eval "$2" >/dev/null 2>&1; then ok "$1"; else info "- $1: not yet, optional ($3)"; fi
   }
 
-  step "devbox doctor"
+  step "dataden doctor"
   check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
   check "Homebrew"                           'have brew'
   check "uv + Python $PYTHON_VERSION"        'uv python find $PYTHON_VERSION'
@@ -64,7 +69,7 @@ cmd_doctor() {
   check "oh-my-posh prompt"                  'have oh-my-posh'
   check "ODBC Driver 18 for SQL Server"      'odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"'
   check "sqlcmd"                             '[[ -x $MSSQL_TOOLS_BIN/sqlcmd ]]'
-  check "~/.zshrc managed by devbox"         '[[ $(readlink -f ~/.zshrc) == "$DEVBOX_HOME/dotfiles/zshrc" ]]'
+  check "~/.zshrc managed by dataden"         '[[ $(readlink -f ~/.zshrc) == "$DATADEN_HOME/dotfiles/zshrc" ]]'
   has_profile azure && check "Azure CLI"     'have az'
   has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
   suggest "git name and email"               '[[ -n $(git config user.name) && -n $(git config user.email) ]]' \
@@ -75,23 +80,23 @@ cmd_doctor() {
     if have code; then
       local missing
       missing=$(missing_extensions | tr '\n' ' ')
-      suggest "All VS Code extensions installed" '[[ -z $missing ]]' "missing: ${missing}- run devbox update"
+      suggest "All VS Code extensions installed" '[[ -z $missing ]]' "missing: ${missing}- run dataden update"
     fi
-    suggest "Nerd Font installed on Windows" 'nerd_font_installed' 'run: devbox windows'
+    suggest "Nerd Font installed on Windows" 'nerd_font_installed' 'run: dataden windows'
   fi
-  suggest "Up to date with GitHub"           'repo_up_to_date' 'run: devbox update'
+  suggest "Up to date with GitHub"           'repo_up_to_date' 'run: dataden update'
 
   if [[ $failures -gt 0 ]]; then
-    fail "$failures problem(s). Running 'devbox update' fixes most of them."
+    fail "$failures problem(s). Running 'dataden update' fixes most of them."
     return 1
   fi
-  [[ $quiet -eq 1 ]] && ok "Health check passed (details: devbox doctor)"
+  [[ $quiet -eq 1 ]] && ok "Health check passed (details: dataden doctor)"
   return 0
 }
 
 missing_extensions() {
-  local lists=("$DEVBOX_HOME/packages/vscode-extensions.base.txt")
-  has_profile dev && lists+=("$DEVBOX_HOME/packages/vscode-extensions.dev.txt")
+  local lists=("$DATADEN_HOME/packages/vscode-extensions.base.txt")
+  has_profile dev && lists+=("$DATADEN_HOME/packages/vscode-extensions.dev.txt")
   comm -23 \
     <(cat "${lists[@]}" | sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u) \
     <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u)
@@ -105,17 +110,17 @@ nerd_font_installed() {
 }
 
 repo_up_to_date() {
-  GIT_TERMINAL_PROMPT=0 git -C "$DEVBOX_HOME" fetch --quiet 2>/dev/null || return 0   # offline: don't nag
-  [[ $(git -C "$DEVBOX_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0) -eq 0 ]]
+  GIT_TERMINAL_PROMPT=0 git -C "$DATADEN_HOME" fetch --quiet 2>/dev/null || return 0   # offline: don't nag
+  [[ $(git -C "$DATADEN_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0) -eq 0 ]]
 }
 
 cmd_new() {
   local name=${1:-}
-  [[ -n $name ]] || die "Usage: devbox new NAME"
+  [[ -n $name ]] || die "Usage: dataden new NAME"
   [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "Use letters, digits, '-', '_' or '.' in the project name."
   [[ ! -e $name ]] || die "'$name' already exists here."
   step "Creating analysis project '$name'"
-  cp -r "$DEVBOX_HOME/templates/analysis" "$name"
+  cp -r "$DATADEN_HOME/templates/analysis" "$name"
   local pkg
   pkg=$(tr '[:upper:]._' '[:lower:]--' <<<"$name")
   sed -i "s/__PROJECT_NAME__/$pkg/" "$name/pyproject.toml"
@@ -126,7 +131,7 @@ cmd_new() {
     uv sync --quiet
     git init --quiet
     git add -A
-    git commit --quiet -m "Start $name from analyst-dev-box template" 2>/dev/null || true
+    git commit --quiet -m "Start $name from dataden template" 2>/dev/null || true
   )
   ok "Created ./$name"
   cat <<EOF
@@ -149,18 +154,18 @@ cmd_windows() {
   local wtemp ltemp status=0
   wtemp=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
   [[ -n $wtemp ]] || die "Could not find the Windows temp folder."
-  ltemp="$(wslpath "$wtemp")/analyst-dev-box"
+  ltemp="$(wslpath "$wtemp")/dataden"
   rm -rf "$ltemp" && mkdir -p "$ltemp"
-  cp "$DEVBOX_HOME"/windows/* "$ltemp/"
+  cp "$DATADEN_HOME"/windows/* "$ltemp/"
   (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$ltemp/setup.ps1")" "$@") || status=$?
   rm -rf "$ltemp"
   return "$status"
 }
 
 cmd_uninstall() {
-  step "Uninstall analyst-dev-box setup"
+  step "Uninstall dataden setup"
   cat <<INFO
-    This restores your previous ~/.zshrc and removes devbox's git include and the devbox command.
+    This restores your previous ~/.zshrc and removes dataden's git include and the dataden command.
     Installed tools stay (Homebrew packages, uv, ODBC driver, VS Code extensions), as do
     ~/.zshrc.local, your projects and this repo folder.
 INFO
@@ -170,28 +175,28 @@ INFO
     [[ $answer == [yY]* ]] || { info "Cancelled."; return 0; }
   fi
 
-  if [[ -L $HOME/.zshrc && $(readlink -f "$HOME/.zshrc") == "$DEVBOX_HOME/dotfiles/zshrc" ]]; then
+  if [[ -L $HOME/.zshrc && $(readlink -f "$HOME/.zshrc") == "$DATADEN_HOME/dotfiles/zshrc" ]]; then
     rm "$HOME/.zshrc"
     local backup
-    backup=$(find "$HOME" -maxdepth 1 -name '.zshrc.pre-devbox.*' | sort | tail -n 1)
+    backup=$(find "$HOME" -maxdepth 1 -name '.zshrc.pre-dataden.*' | sort | tail -n 1)
     if [[ -n $backup ]]; then
       mv "$backup" "$HOME/.zshrc"
       ok "Restored your previous ~/.zshrc (from $(basename "$backup"))"
     else
-      printf '# Minimal zsh config left after removing analyst-dev-box.\n[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local\n' >"$HOME/.zshrc"
-      ok "Replaced ~/.zshrc with a minimal one (you had none before devbox)"
+      printf '# Minimal zsh config left after removing dataden.\n[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local\n' >"$HOME/.zshrc"
+      ok "Replaced ~/.zshrc with a minimal one (you had none before dataden)"
     fi
   fi
-  git config --global --fixed-value --unset-all include.path "$DEVBOX_HOME/dotfiles/gitconfig" 2>/dev/null &&
-    ok "Removed devbox's git defaults from ~/.gitconfig"
-  if [[ -L $HOME/.local/bin/devbox ]]; then rm "$HOME/.local/bin/devbox" && ok "Removed the devbox command"; fi
+  git config --global --fixed-value --unset-all include.path "$DATADEN_HOME/dotfiles/gitconfig" 2>/dev/null &&
+    ok "Removed dataden's git defaults from ~/.gitconfig"
+  if [[ -L $HOME/.local/bin/dataden ]]; then rm "$HOME/.local/bin/dataden" && ok "Removed the dataden command"; fi
   rm -rf "$STATE_DIR" "$(dirname "$LOG_FILE")"
   cat <<INFO
 
     Done. Open a new terminal to use your restored shell config.
     Your login shell is still zsh; to switch back to bash:  chsh -s /bin/bash
-    To delete the repo too:  rm -rf $DEVBOX_HOME
-    To reinstall later:      $DEVBOX_HOME/install.sh
+    To delete the repo too:  rm -rf $DATADEN_HOME
+    To reinstall later:      $DATADEN_HOME/install.sh
 INFO
 }
 
@@ -199,15 +204,16 @@ cmd=${1:-help}
 shift || true
 case "$cmd" in
   update)    cmd_update "$@" ;;
-  install)   exec "$DEVBOX_HOME/install.sh" "$@" ;;
+  install)   exec "$DATADEN_HOME/install.sh" "$@" ;;
   doctor)    cmd_doctor "$@" ;;
   new)       cmd_new "$@" ;;
-  add)       [[ -n ${1:-} ]] || die "Usage: devbox add PROFILE (${VALID_PROFILES[*]})"
-             exec "$DEVBOX_HOME/install.sh" --profile "$1" ;;
+  add)       [[ -n ${1:-} ]] || die "Usage: dataden add PROFILE (${VALID_PROFILES[*]})"
+             exec "$DATADEN_HOME/install.sh" --profile "$1" ;;
   windows)   cmd_windows "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
-  changelog) git -C "$DEVBOX_HOME" --no-pager log --format='%as  %s' -20 ;;
-  version)   echo "analyst-dev-box $(git -C "$DEVBOX_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
+  logo)      show_logo ;;
+  changelog) git -C "$DATADEN_HOME" --no-pager log --format='%as  %s' -20 ;;
+  version)   echo "dataden $(git -C "$DATADEN_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
   help|-h|--help) usage ;;
   *) usage; die "Unknown command: $cmd" ;;
 esac

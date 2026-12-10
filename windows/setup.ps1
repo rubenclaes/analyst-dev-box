@@ -1,4 +1,4 @@
-# analyst-dev-box: Windows-side setup. Run from Ubuntu with:  devbox windows
+# dataden: Windows-side setup. Run from Ubuntu with:  dataden windows
 # Installs (per user, no admin needed): VS Code if missing, the VS Code WSL extension,
 # JetBrainsMono Nerd Font (icons in prompt and `ls`) selected in Windows Terminal and the VS Code terminal,
 # and a default %USERPROFILE%\.wslconfig if you have none.
@@ -85,7 +85,7 @@ if (-not $SkipFont) {
     $manual = @()
     $wtFiles = @(Get-WindowsTerminalSettingsPaths)
     if ($wtFiles.Count -eq 0) {
-        Warn 'Windows Terminal settings not found (open Windows Terminal once, then re-run devbox windows)'
+        Warn 'Windows Terminal settings not found (open Windows Terminal once, then re-run dataden windows)'
     }
     foreach ($f in $wtFiles) {
         switch (Set-WindowsTerminalFont $f $FontFamily) {

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# One-line install for analyst-dev-box. In a fresh Ubuntu (WSL) terminal:
-#   curl -fsSL https://raw.githubusercontent.com/rubenclaes/analyst-dev-box/main/bootstrap.sh | bash
-# Downloads the repo to ~/analyst-dev-box (or updates it) and runs install.sh.
+# One-line install for dataden. In a fresh Ubuntu (WSL) terminal:
+#   curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
+# Downloads the repo to ~/dataden (or updates it) and runs install.sh.
 # Extra arguments go to install.sh, e.g.:  ... | bash -s -- --profile azure
 set -euo pipefail
 
 main() {
-  local repo="${DEVBOX_REPO:-https://github.com/rubenclaes/analyst-dev-box.git}"
-  local dir="${DEVBOX_DIR:-$HOME/analyst-dev-box}"
+  local repo="${DATADEN_REPO:-https://github.com/rubenclaes/dataden.git}"
+  local dir="${DATADEN_DIR:-$HOME/dataden}"
 
   if ! command -v git >/dev/null 2>&1; then
     echo "==> Installing git (asks for your Linux password)"
@@ -18,7 +18,7 @@ main() {
     echo "==> Updating $dir"
     git -C "$dir" pull --quiet --ff-only
   else
-    echo "==> Downloading analyst-dev-box to $dir"
+    echo "==> Downloading dataden to $dir"
     git clone --quiet "$repo" "$dir"
   fi
 

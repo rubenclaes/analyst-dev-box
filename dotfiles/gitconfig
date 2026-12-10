@@ -1,4 +1,4 @@
-# Shared git defaults from analyst-dev-box, included from ~/.gitconfig.
+# Shared git defaults from dataden, included from ~/.gitconfig.
 # Your name and email live in ~/.gitconfig itself, never in this repo.
 
 [init]

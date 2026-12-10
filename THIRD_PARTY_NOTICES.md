@@ -1,7 +1,7 @@
 Third-party notices
 ===================
 
-dotfiles/devbox.omp.json is the "spaceship" theme from oh-my-posh (https://github.com/JanDeDobbeleer/oh-my-posh),
+dotfiles/dataden.omp.json is the "spaceship" theme from oh-my-posh (https://github.com/JanDeDobbeleer/oh-my-posh),
 used under the MIT License:
 
 Copyright 2022 Jan De Dobbeleer

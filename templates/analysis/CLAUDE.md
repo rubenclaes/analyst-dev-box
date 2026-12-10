@@ -1,6 +1,6 @@
 # Notes for Claude Code
 
-This is a data analysis project created with analyst-dev-box.
+This is a data analysis project created with dataden.
 
 ## Tooling
 - Python is managed by **uv**: `uv add <package>`, `uv run <script>`. Don't use `pip` directly.
