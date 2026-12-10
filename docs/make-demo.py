@@ -17,9 +17,19 @@ from pathlib import Path
 import pyte
 from PIL import Image, ImageDraw, ImageFont
 
-COLS, ROWS = 96, 24
+COLS, ROWS = 124, 40
 FPS = 12
 MAX_IDLE = 1.6  # seconds; longer pauses (e.g. installing packages) are shortened
+
+# Answers typed (like a person) when the installer asks something during the demo.
+ANSWERS = [
+    ("Your full name", "Ada Lovelace"),
+    ("Your work email", "ada@example.com"),
+    ("Connect to a Pulsar cluster now?", "n"),
+    ("Also set up the Windows side", "y"),
+]
+# Public by design: the repo URL may show the GitHub account name.
+ALLOWED = ["githubusercontent.com/rubenclaes", "github.com/rubenclaes"]
 
 BG, FG, CHROME = (22, 24, 33), (205, 214, 244), (36, 39, 52)
 NAMED = {
@@ -35,7 +45,7 @@ def record(cmd: list[str]) -> list[tuple[float, bytes]]:
         os.environ.update(TERM="xterm-256color", COLUMNS=str(COLS), LINES=str(ROWS))
         os.execvp(cmd[0], cmd)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
-    start, events = time.monotonic(), []
+    start, events, seen, answers = time.monotonic(), [], "", list(ANSWERS)
     while True:
         try:
             chunk = os.read(fd, 65536)
@@ -44,6 +54,14 @@ def record(cmd: list[str]) -> list[tuple[float, bytes]]:
         if not chunk:
             break
         events.append((time.monotonic() - start, chunk))
+        seen += chunk.decode("utf-8", "replace")
+        if answers and answers[0][0] in seen:
+            needle, reply = answers.pop(0)
+            seen = seen.split(needle, 1)[1]
+            time.sleep(0.6)
+            for ch in reply + "\n":
+                os.write(fd, ch.encode())
+                time.sleep(0.07)
     os.waitpid(pid, 0)
     return events
 
@@ -112,7 +130,7 @@ def main():
             stream.feed(events[i][1])
             i += 1
         img = render(screen, font, bold, cw, ch, pad, top)
-        screen_text_log.extend(screen.display)
+        screen_text_log.append("".join(screen.display))   # whole screen, so wrapped lines stay joined
         if frames and img.tobytes() == frames[-1].tobytes():
             durations[-1] += 1000 // FPS  # merge identical frames
         else:
@@ -122,7 +140,11 @@ def main():
     durations[-1] = 4000  # hold the last frame before looping
 
     # Privacy guard: never publish a frame that shows a real home directory or username.
-    leaks = [line for line in screen_text_log if "/home/" in line or os.environ.get("USER", "\0") in line]
+    def scrub(line):
+        for ok in ALLOWED:
+            line = line.replace(ok, "")
+        return line
+    leaks = [line for line in map(scrub, screen_text_log) if "/home/" in line or os.environ.get("USER", "\0") in line]
     if leaks:
         raise SystemExit(f"Refusing to write the GIF, it would show: {leaks[0].strip()!r}")
 
