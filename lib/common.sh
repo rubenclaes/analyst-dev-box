@@ -15,6 +15,7 @@ warn() { printf '    %s!%s %s\n' "$C_YELLOW" "$C_OFF" "$*"; }
 fail() { printf '    %s✗%s %s\n' "$C_RED" "$C_OFF" "$*" >&2; }
 die()  { printf '%s✗ %s%s\n' "$C_RED" "$*" "$C_OFF" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+tilde() { printf '%s' "${1/#"$HOME"/\~}"; }   # /home/you/x -> ~/x for messages
 
 # Print a package list file without comments or blank lines.
 read_list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1"; }
@@ -40,7 +41,7 @@ run_quiet() {
   "$@" >"$LAST_OUTPUT" 2>&1 || rc=$?
   { printf '\n### %s: %s (exit %s)\n' "$what" "$*" "$rc"; cat "$LAST_OUTPUT"; } >>"$LOG_FILE"
   if [[ $rc -ne 0 && $soft -eq 0 ]]; then
-    fail "$what failed. Last lines (full log: $LOG_FILE):"
+    fail "$what failed. Last lines (full log: $(tilde "$LOG_FILE")):"
     tail -n 20 "$LAST_OUTPUT" | sed 's/^/      /' >&2
   fi
   return "$rc"

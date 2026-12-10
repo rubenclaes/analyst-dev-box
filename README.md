@@ -24,19 +24,11 @@ Restart if asked. Then open **Ubuntu** from the Start menu and pick a username a
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
 ```
 
-**3. Open a new Ubuntu terminal and run:**
+It checks your system, asks a few questions up front (your name and email, optionally your Pulsar
+connection), then sets everything up by itself, including the Windows side. When it's done, open a
+new Ubuntu terminal.
 
-```bash
-dataden windows
-```
-
-**4. Connect to Pulsar** (asks for the admin URL and your token, once):
-
-```bash
-dataden pulsar setup
-```
-
-That's it. Reopen Windows Terminal and VS Code once to see the new font.
+Want to see what it would do first? Add `-s -- --dry-run` after `bash`: nothing gets changed.
 
 ## Commands
 

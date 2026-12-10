@@ -80,18 +80,31 @@ pulsar_partitions() {   # number of partitions, 0 when not partitioned
   printf '%s' "${n:-0}"
 }
 
+# Ask for the connection details; sets PULSAR_NEW_URL and PULSAR_NEW_TOKEN (nothing is saved).
+pulsar_prompt() {
+  local current=""
+  if [[ -f $PULSAR_CONF ]]; then current=$(sed -n 's/^PULSAR_ADMIN_URL=//p' "$PULSAR_CONF" | tr -d "'\""); fi
+  while true; do
+    read -rp "    Pulsar admin URL (e.g. https://pulsar.example.com:8443)${current:+ [$current]}: " PULSAR_NEW_URL
+    PULSAR_NEW_URL=${PULSAR_NEW_URL:-$current}
+    PULSAR_NEW_URL=${PULSAR_NEW_URL%/}
+    [[ $PULSAR_NEW_URL == http://* || $PULSAR_NEW_URL == https://* ]] && break
+    warn "The URL must start with http:// or https://"
+  done
+  read -rsp "    Pulsar token (input hidden; leave empty if none): " PULSAR_NEW_TOKEN
+  echo
+}
+
+pulsar_save() {   # pulsar_save URL TOKEN -> private config file
+  mkdir -p "$STATE_DIR"
+  (umask 077 && printf 'PULSAR_ADMIN_URL=%q\nPULSAR_TOKEN=%q\n' "$1" "$2" >"$PULSAR_CONF")
+}
+
 cmd_pulsar_setup() {
   step "Pulsar connection"
   info "Saved in $PULSAR_CONF (only readable by you, never in the repo)."
-  local url token current=""
-  if [[ -f $PULSAR_CONF ]]; then current=$(sed -n 's/^PULSAR_ADMIN_URL=//p' "$PULSAR_CONF" | tr -d "'\""); fi
-  read -rp "    Admin URL (e.g. https://pulsar.example.com:8443)${current:+ [$current]}: " url
-  url=${url:-$current}
-  [[ $url == http://* || $url == https://* ]] || die "The URL must start with http:// or https://"
-  read -rsp "    Token (leave empty if none; input is hidden): " token
-  echo
-  mkdir -p "$STATE_DIR"
-  (umask 077 && printf 'PULSAR_ADMIN_URL=%q\nPULSAR_TOKEN=%q\n' "${url%/}" "$token" >"$PULSAR_CONF")
+  pulsar_prompt
+  pulsar_save "$PULSAR_NEW_URL" "$PULSAR_NEW_TOKEN"
   ok "Saved. Try: dataden pulsar topics TENANT/NAMESPACE"
 }
 
