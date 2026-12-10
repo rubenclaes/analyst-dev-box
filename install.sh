@@ -44,7 +44,12 @@ FIRST_RUN=0
 mkdir -p "$(dirname "$LOG_FILE")"
 printf 'analyst-dev-box install, %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" >"$LOG_FILE"
 LAST_OUTPUT=$(mktemp)
-trap 'rm -f "$LAST_OUTPUT"' EXIT
+SUDO_KEEPALIVE_PID=""
+cleanup() {
+  rm -f "$LAST_OUTPUT"
+  if [[ -n $SUDO_KEEPALIVE_PID ]]; then kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
 
 # ---------------------------------------------------------------------------
 preflight() {
@@ -62,7 +67,9 @@ preflight() {
   fi
   sudo -v || die "sudo is required."
   # Keep sudo alive until this script exits (Homebrew and apt can take a while).
-  ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
+  # Its output is detached so it never holds a pipe (e.g. `devbox update | tee`) open.
+  ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) >/dev/null 2>&1 &
+  SUDO_KEEPALIVE_PID=$!
 }
 
 setup_profiles() {

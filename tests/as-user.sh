@@ -7,6 +7,8 @@ cd ~/analyst-dev-box
 time ./install.sh --yes | tee /tmp/rerun.log   # bootstrap.sh already installed once: re-runs must work
 # An update should be short and calm: a summary, not every package name.
 grep -q 'Done in' /tmp/rerun.log
+# ...and must not keep the pipe open after it finishes (background sudo keep-alive).
+start=$SECONDS; ./install.sh --yes | cat >/dev/null; [[ $((SECONDS - start)) -lt 40 ]]
 if grep -E '^Using |^From https://' /tmp/rerun.log; then echo 'update output is too noisy'; exit 1; fi
 
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
