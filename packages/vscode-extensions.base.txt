@@ -1,20 +1,9 @@
 # VS Code extensions installed into WSL for everyone.
 
-# Python & notebooks
-ms-python.python
-ms-python.vscode-pylance
-ms-python.debugpy
-ms-toolsai.jupyter
-ms-toolsai.datawrangler        # spreadsheet-like view + cleaning for DataFrames and CSVs
-charliermarsh.ruff             # Python linting/formatting
-
-# SQL Server
-ms-mssql.mssql                 # connect, browse, run queries, export results
-
-# Data files
-mechatroner.rainbow-csv        # colored columns + RBQL queries on CSV
-redhat.vscode-yaml
-tamasfe.even-better-toml
+# API contracts
+asyncapi.asyncapi-preview      # preview AsyncAPI specs (channels, messages, schemas)
+redocly.openapi-vs-code        # OpenAPI preview, validation and navigation
+redhat.vscode-yaml             # YAML validation + schema autocomplete
 
 # Docs
 yzhang.markdown-all-in-one
@@ -26,6 +15,7 @@ donjayamanne.githistory
 
 # Everyday
 anthropic.claude-code
+mechatroner.rainbow-csv        # colored CSV columns
 editorconfig.editorconfig
 streetsidesoftware.code-spell-checker
 gruntfuggly.todo-tree

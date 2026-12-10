@@ -1,0 +1,29 @@
+asyncapi: 3.0.0
+info:
+  title: Customer events
+  version: 1.0.0
+  description: Events published when customers change.
+channels:
+  customerCreated:
+    address: customers.created
+    messages:
+      CustomerCreated:
+        $ref: '#/components/messages/CustomerCreated'
+operations:
+  onCustomerCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/customerCreated'
+    messages:
+      - $ref: '#/channels/customerCreated/messages/CustomerCreated'
+components:
+  messages:
+    CustomerCreated:
+      payload:
+        type: object
+        required: [id]
+        properties:
+          id:
+            type: integer
+          name:
+            type: string

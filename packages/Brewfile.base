@@ -14,8 +14,9 @@ brew "tmux"
 brew "gh"           # GitHub CLI
 brew "git-delta"    # readable git diffs
 
-# --- Data -------------------------------------------------------------------
-brew "uv"           # Python versions, virtualenvs and packages
+# --- API contracts & data ---------------------------------------------------------
+brew "asyncapi"     # AsyncAPI CLI: asyncapi validate spec.yaml (used by `dataden spec check`)
+brew "vacuum"       # OpenAPI linter: vacuum lint spec.yaml (used by `dataden spec check`)
 brew "csvlens"      # scroll through big CSVs in the terminal
 brew "jq"           # JSON on the command line
 brew "yq"           # YAML on the command line

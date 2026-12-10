@@ -31,6 +31,8 @@ _dataden() {
   local -a cmds=(
     'update:get the latest version and apply it'
     'doctor:check that everything works'
+    'pulsar:look at Pulsar topics and messages (read-only)'
+    'spec:validate AsyncAPI/OpenAPI specs'
     'add:add an optional profile (azure, dev)'
     'windows:Windows setup: font, VS Code WSL extension, .wslconfig'
     'changelog:show what changed recently'
@@ -43,6 +45,12 @@ _dataden() {
     _describe 'dataden command' cmds
   elif [[ $words[2] == add ]]; then
     _values 'profile' azure dev
+  elif [[ $words[2] == pulsar && CURRENT == 3 ]]; then
+    _values 'pulsar command' setup topics peek stats help
+  elif [[ $words[2] == spec && CURRENT == 3 ]]; then
+    _values 'spec command' check
+  elif [[ $words[2] == spec ]]; then
+    _files -g '*.(yaml|yml|json)'
   fi
 }
 (( $+functions[compdef] )) && compdef _dataden dataden
@@ -65,7 +73,6 @@ fi
 
 # --- Tools ----------------------------------------------------------------------
 if (( $+commands[fzf] )) && fzf --zsh &>/dev/null; then source <(fzf --zsh); fi   # Ctrl-R history, Ctrl-T files (fzf >= 0.48)
-(( $+commands[uv] )) && eval "$(uv generate-shell-completion zsh)"
 
 if (( $+commands[eza] )); then
   alias ls='eza --icons --group-directories-first'

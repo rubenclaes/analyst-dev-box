@@ -149,12 +149,6 @@ brew_bundle() {
   if [[ -z $installed && -z $upgraded ]]; then ok "All $total tools up to date"; fi
 }
 
-step_python() {
-  step "Python $PYTHON_VERSION (managed by uv)"
-  run_quiet "uv python install" uv python install "$PYTHON_VERSION"
-  ok "$("$(uv python find "$PYTHON_VERSION")" --version) ready for projects"
-}
-
 step_ohmyzsh() {
   step "zsh + oh-my-zsh"
   if [[ ! -d $HOME/.oh-my-zsh ]]; then
@@ -305,7 +299,6 @@ setup_profiles
 step_apt
 step_azure
 step_brew
-step_python
 step_dotfiles   # before oh-my-zsh, so its installer keeps our ~/.zshrc
 step_ohmyzsh
 step_vscode

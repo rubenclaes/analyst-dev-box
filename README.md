@@ -2,8 +2,8 @@
 
 [![ci](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml)
 
-A cozy den for your data. One command sets up Ubuntu on WSL with VS Code and a friendly terminal.
-Another keeps it all up to date.
+A cozy den for your data. One command sets up Ubuntu on WSL with VS Code, AsyncAPI/OpenAPI tools
+and a read-only Pulsar browser. Another keeps it all up to date.
 
 ![dataden demo](docs/demo.gif)
 
@@ -30,6 +30,12 @@ curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.s
 dataden windows
 ```
 
+**4. Connect to Pulsar** (asks for the admin URL and your token, once):
+
+```bash
+dataden pulsar setup
+```
+
 That's it. Reopen Windows Terminal and VS Code once to see the new font.
 
 ## Commands
@@ -38,12 +44,17 @@ That's it. Reopen Windows Terminal and VS Code once to see the new font.
 |---|---|
 | `dataden update` | Get the latest tools and updates. The terminal tells you when there's something new. |
 | `dataden doctor` | Check that everything works. |
+| `dataden pulsar topics TENANT/NAMESPACE` | List the topics in a namespace. |
+| `dataden pulsar peek TOPIC [N]` | Show the first N messages of a topic (`--latest` for the newest). Read-only. |
+| `dataden pulsar stats TOPIC` | Message count, size and backlog per subscription. |
+| `dataden spec check` | Validate every AsyncAPI and OpenAPI file in this folder. |
 | `csv file.csv` | Scroll through a CSV file. |
 | `open .` | Open the current folder in Windows Explorer. |
 
 ## Good to know
 
 - **Where to keep files:** in Ubuntu (`~/…`), not on `C:`. It's much faster. In Explorer, Ubuntu is at `\\wsl$\Ubuntu-24.04\home\<you>`.
+- **Specs in VS Code:** open an AsyncAPI or OpenAPI file and use the preview button at the top right.
 - **Your own shell settings** go in `~/.zshrc.local`. Updates never touch that file.
 - **Something not working?** Run `dataden doctor`, then `dataden update`.
 - **No internet in Ubuntu while on VPN?** In `%USERPROFILE%\.wslconfig`, remove the `#` before `networkingMode=mirrored`, then run `wsl --shutdown` in PowerShell.

@@ -1,0 +1,7 @@
+openapi: 3.1.0
+info:
+  title: Orders API
+paths:
+  /orders:
+    get:
+      responses: not-a-map

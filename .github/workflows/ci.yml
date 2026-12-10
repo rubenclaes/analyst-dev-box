@@ -19,6 +19,8 @@ jobs:
         run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
       - name: JSON valid
         run: jq -e . vscode/machine-settings.json dotfiles/dataden.omp.json >/dev/null
+      - name: dataden pulsar against a fake Pulsar admin API
+        run: bash tests/pulsar-test.sh
 
   fresh-install:
     runs-on: ubuntu-24.04

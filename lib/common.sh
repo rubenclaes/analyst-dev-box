@@ -25,7 +25,6 @@ STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
 PROFILES_FILE="$STATE_DIR/profiles"
 VALID_PROFILES=(azure dev)
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
-PYTHON_VERSION=3.13
 
 LOG_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/install.log"
 LAST_OUTPUT=""   # temp file holding the output of the last run_quiet command

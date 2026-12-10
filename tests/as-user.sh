@@ -17,6 +17,10 @@ dataden doctor
 # The logo never prints when output isn't a terminal (scripts, CI, pipes).
 [[ -z $(dataden logo) ]]
 
+# API specs, with the real asyncapi and vacuum CLIs: valid ones pass, broken ones fail.
+(cd ~/dataden/tests/specs/valid && dataden spec check)
+if dataden spec check ~/dataden/tests/specs/broken/orders.openapi.yaml; then echo 'broken spec passed'; exit 1; fi
+
 # Interactive zsh starts cleanly with the managed config.
 zsh -i -c 'echo "zsh ok: $DATADEN_HOME"; type csv >/dev/null'
 
