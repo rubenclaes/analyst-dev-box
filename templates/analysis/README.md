@@ -6,10 +6,11 @@ Analysis project created with `devbox new`.
 
 | Path | What goes there |
 |---|---|
-| `notebooks/` | Jupyter notebooks. In VS Code pick the `.venv` kernel. |
+| `notebooks/` | Jupyter notebooks. Start with `01-start-here.ipynb`; in VS Code pick the `.venv` kernel. |
 | `scripts/` | Reusable scripts, run with `uv run scripts/<name>.py` |
 | `data/` | Local CSV/Excel/exports. **Git-ignored**: never committed. |
 | `.env` | Connection settings and passwords. **Git-ignored.** Template: `.env.example` |
+| `CLAUDE.md` | Rules for Claude Code in this project (data safety, read-only SQL/Pulsar by default). |
 
 ## Common commands
 

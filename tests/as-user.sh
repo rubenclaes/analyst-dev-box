@@ -23,6 +23,16 @@ print('template imports ok')
 printf 'region,amount\nnorth,10\nsouth,5\nnorth,7\n' >data/sample.csv
 uv run scripts/explore_csv.py data/sample.csv
 uv run scripts/explore_csv.py data/sample.csv 'select region, sum(amount) from t group by all'
+# Starter notebook: the CSV + chart cells must run (SQL cells need a real server, so errors there are allowed).
+uv run --with nbconvert jupyter nbconvert --to notebook --execute --allow-errors --output /tmp/executed.ipynb notebooks/01-start-here.ipynb
+uv run python - <<'PY'
+import json
+cells = [c for c in json.load(open("/tmp/executed.ipynb"))["cells"] if c["cell_type"] == "code"]
+for c in cells[:3]:
+    errors = [o for o in c["outputs"] if o["output_type"] == "error"]
+    assert not errors, errors
+print("notebook CSV/chart cells ok")
+PY
 git -C /tmp/demo-analysis ls-files | grep -qx .env && { echo '.env must not be committed'; exit 1; }
 
 # Interactive zsh starts cleanly with the managed config.

@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "duckdb",          # SQL on CSV / Parquet / DataFrames
     "pandas",
+    "matplotlib",      # charts: df.plot(...)
     "openpyxl",        # read/write .xlsx with pandas
     "pyodbc",          # SQL Server (uses ODBC Driver 18 installed by devbox)
     "pulsar-client",   # Apache Pulsar

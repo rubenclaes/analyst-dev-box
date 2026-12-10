@@ -280,7 +280,7 @@ step_sqlserver
 step_azure
 step_brew
 step_python
+step_dotfiles   # before oh-my-zsh, so its installer keeps our ~/.zshrc
 step_ohmyzsh
-step_dotfiles
 step_vscode
 finish

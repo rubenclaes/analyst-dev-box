@@ -74,7 +74,7 @@ devbox doctor
 ## Daily use
 
 ```bash
-devbox new sales-q4          # new project with SQL Server / Pulsar / CSV examples
+devbox new sales-q4          # new project: starter notebook, SQL Server / Pulsar / CSV scripts, CLAUDE.md
 cd sales-q4 && code .        # opens VS Code connected to WSL
 ```
 
@@ -107,7 +107,8 @@ devbox update
 
 This downloads the latest version of this repo and re-runs the installer:
 Ubuntu security updates, Homebrew tools, oh-my-zsh, VS Code extensions and settings.
-Your own changes are kept (see below). Run it every week or two; `devbox doctor` tells you when you're behind.
+Your own changes are kept (see below). You don't need to remember: once a day the terminal
+checks in the background and shows *"N update(s) available. Run: devbox update"* when there's something new.
 
 ## Your own settings
 

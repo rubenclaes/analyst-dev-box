@@ -79,5 +79,19 @@ csvsql() {
   duckdb -c "create view t as select * from read_csv_auto('$1'); $2"
 }
 
+# --- Update reminder --------------------------------------------------------------------
+# Checks GitHub at most once a day, in the background, and never prompts for a password.
+_devbox_update_check() {
+  local stamp="${XDG_CACHE_HOME:-$HOME/.cache}/analyst-dev-box/last-fetch" behind
+  if [[ ! -f $stamp || -n $(find "$stamp" -mmin +1440 2>/dev/null) ]]; then
+    mkdir -p "${stamp:h}" && touch "$stamp"
+    ( GIT_TERMINAL_PROMPT=0 git -C "$DEVBOX_HOME" fetch --quiet &>/dev/null & )
+  fi
+  behind=$(git -C "$DEVBOX_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null)
+  (( ${behind:-0} > 0 )) && print -P "%F{yellow}analyst-dev-box: $behind update(s) available. Run: devbox update%f"
+  return 0
+}
+_devbox_update_check
+
 # --- Personal overrides (never touched by devbox) --------------------------------------
 [[ -f $HOME/.zshrc.local ]] && source "$HOME/.zshrc.local"

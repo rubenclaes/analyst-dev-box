@@ -47,7 +47,7 @@ cmd_doctor() {
   local quiet=0 failures=0
   [[ ${1:-} == --quiet ]] && quiet=1
   check()   { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else fail "$1"; failures=$((failures + 1)); fi; }
-  suggest() { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else warn "$1: $3"; fi; }
+  suggest() { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else warn "$1: not yet ($3)"; fi; }
 
   step "devbox doctor"
   check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
@@ -100,7 +100,7 @@ nerd_font_installed() {
 }
 
 repo_up_to_date() {
-  git -C "$DEVBOX_HOME" fetch --quiet 2>/dev/null || return 0   # offline: don't nag
+  GIT_TERMINAL_PROMPT=0 git -C "$DEVBOX_HOME" fetch --quiet 2>/dev/null || return 0   # offline: don't nag
   [[ $(git -C "$DEVBOX_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0) -eq 0 ]]
 }
 
