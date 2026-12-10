@@ -1,12 +1,23 @@
 # analyst-dev-box
 
+[![ci](https://github.com/rubenclaes/analyst-dev-box/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenclaes/analyst-dev-box/actions/workflows/ci.yml)
+
 One-command setup for a data analyst workstation on **Windows + WSL (Ubuntu 24.04)**:
 SQL Server, Apache Pulsar, CSV/Excel, Python notebooks and VS Code, with one command to keep it all updated.
+
+**Quick start** (details in [Install](#install-about-15-minutes-once)): in an Ubuntu terminal on WSL, run
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rubenclaes/analyst-dev-box/main/bootstrap.sh | bash
+```
+
+Then, day to day (Tab completes the commands):
 
 ```
 devbox update     # get the latest tools, patches and settings
 devbox doctor     # check everything works
 devbox new NAME   # start a new analysis project
+devbox uninstall  # undo the shell/git setup and restore your previous ~/.zshrc
 ```
 
 ## What you get
@@ -115,6 +126,7 @@ devbox update
 
 This downloads the latest version of this repo and re-runs the installer:
 Ubuntu security updates, Homebrew tools, oh-my-zsh, VS Code extensions and settings.
+It only prints what changed (the full output goes to `~/.cache/analyst-dev-box/install.log`).
 Your own changes are kept (see below). You don't need to remember: once a day the terminal
 checks in the background and shows *"N update(s) available. Run: devbox update"* when there's something new.
 
@@ -128,7 +140,8 @@ checks in the background and shows *"N update(s) available. Run: devbox update"*
 | VS Code WSL settings | shared | devbox adds missing defaults; values you change are kept |
 | `.env` in a project | **you** | passwords/tokens; git-ignored, never committed |
 
-If you already had a `~/.zshrc`, the installer moved it to `~/.zshrc.pre-devbox.<date>`.
+If you already had a `~/.zshrc`, the installer moved it to `~/.zshrc.pre-devbox.<date>`;
+`devbox uninstall` puts it back.
 
 ## Troubleshooting
 
@@ -146,6 +159,8 @@ If you already had a `~/.zshrc`, the installer moved it to `~/.zshrc.pre-devbox.
 - Add a tool: edit `packages/Brewfile.base` (or `apt.txt`, `vscode-extensions.base.txt`), commit, push.
   Everyone gets it on their next `devbox update`.
 - Everything must be **re-runnable**: check before changing.
-- CI (`.github/workflows/ci.yml`) installs from scratch twice in a clean Ubuntu 24.04 container on every push and weekly.
+- CI (`.github/workflows/ci.yml`) runs on every push and weekly: installs through `bootstrap.sh` in a clean
+  Ubuntu 24.04 container, re-runs it, tests the project template and `devbox uninstall`, and tests the
+  Windows settings scripts on PowerShell 5.1 and 7.
 - **This repo is public.** Never commit personal or company data: no names, emails, hostnames, server
   names, tokens or internal URLs. Connection details belong in each project's git-ignored `.env`.

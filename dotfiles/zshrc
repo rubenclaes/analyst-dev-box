@@ -26,6 +26,27 @@ zstyle ':omz:update' mode disabled     # `devbox update` updates oh-my-zsh
 plugins=(git zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search)
 [[ -f $ZSH/oh-my-zsh.sh ]] && source "$ZSH/oh-my-zsh.sh"
 
+# Tab completion for the devbox command.
+_devbox() {
+  local -a cmds=(
+    'update:get the latest version and apply it'
+    'doctor:check that everything works'
+    'new:start a new analysis project'
+    'add:add an optional profile (azure, dev)'
+    'windows:Windows setup: font, VS Code WSL extension, .wslconfig'
+    'changelog:show what changed recently'
+    'version:show the installed version'
+    'uninstall:remove devbox setup, restore previous ~/.zshrc'
+    'help:show help'
+  )
+  if (( CURRENT == 2 )); then
+    _describe 'devbox command' cmds
+  elif [[ $words[2] == add ]]; then
+    _values 'profile' azure dev
+  fi
+}
+(( $+functions[compdef] )) && compdef _devbox devbox
+
 # Up/Down arrows search history for what you've typed so far.
 if (( $+widgets[history-substring-search-up] )); then
   bindkey '^[[A' history-substring-search-up

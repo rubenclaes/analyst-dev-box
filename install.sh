@@ -38,6 +38,14 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -t 0 ]] || ASSUME_YES=1
 
+START_SECONDS=$SECONDS
+FIRST_RUN=0
+[[ -f $STATE_DIR/installed ]] || FIRST_RUN=1
+mkdir -p "$(dirname "$LOG_FILE")"
+printf 'analyst-dev-box install, %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" >"$LOG_FILE"
+LAST_OUTPUT=$(mktemp)
+trap 'rm -f "$LAST_OUTPUT"' EXIT
+
 # ---------------------------------------------------------------------------
 preflight() {
   step "Checking system"
@@ -49,7 +57,9 @@ preflight() {
   UBUNTU_VERSION=$VERSION_ID
   if is_wsl; then ok "Ubuntu $VERSION_ID on WSL"; else warn "Not running in WSL: Windows-specific steps are skipped."; fi
 
-  info "Some steps need sudo; you may be asked for your Linux password once."
+  if ! sudo -n true 2>/dev/null; then
+    info "Some steps need sudo: enter your Linux password (asked once)."
+  fi
   sudo -v || die "sudo is required."
   # Keep sudo alive until this script exits (Homebrew and apt can take a while).
   ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
@@ -69,18 +79,20 @@ setup_profiles() {
 }
 
 apt_install() {
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null
+  run_quiet "apt install $*" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }
 
 step_apt() {
   step "System packages (apt)"
   local pkgs=()
   mapfile -t pkgs < <(read_list "$DEVBOX_HOME/packages/apt.txt")
-  sudo apt-get update -qq
+  run_quiet "apt update" sudo apt-get update
   apt_install "${pkgs[@]}"
   info "Applying Ubuntu security and bug-fix updates..."
-  sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq >/dev/null
-  ok "apt packages installed and up to date"
+  run_quiet "Ubuntu updates" sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
+  local n
+  n=$(grep -oE '^[0-9]+ upgraded' "$LAST_OUTPUT" | cut -d' ' -f1 || true)
+  if [[ ${n:-0} -gt 0 ]]; then ok "Ubuntu: $n package(s) updated"; else ok "Ubuntu packages up to date"; fi
 }
 
 step_sqlserver() {
@@ -88,15 +100,24 @@ step_sqlserver() {
   if ! dpkg -s packages-microsoft-prod >/dev/null 2>&1; then
     local tmp
     tmp=$(mktemp -d)
-    curl -fsSL -o "$tmp/packages-microsoft-prod.deb" \
+    run_quiet "Download Microsoft repo config" curl -fsSL -o "$tmp/packages-microsoft-prod.deb" \
       "https://packages.microsoft.com/config/ubuntu/${UBUNTU_VERSION}/packages-microsoft-prod.deb"
-    sudo dpkg -i "$tmp/packages-microsoft-prod.deb" >/dev/null
+    run_quiet "Add Microsoft apt repo" sudo dpkg -i "$tmp/packages-microsoft-prod.deb"
     rm -rf "$tmp"
-    sudo apt-get update -qq
+    run_quiet "apt update" sudo apt-get update
   fi
-  info "Installing Microsoft ODBC Driver 18 (accepts the Microsoft EULA: https://aka.ms/odbc18eula)"
-  sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y -qq msodbcsql18 mssql-tools18 >/dev/null
-  ok "ODBC Driver 18 for SQL Server + sqlcmd/bcp in $MSSQL_TOOLS_BIN"
+  local before after
+  before=$(dpkg-query -W -f='${Version}' msodbcsql18 2>/dev/null || true)
+  [[ -n $before ]] || info "Installing Microsoft ODBC Driver 18 (accepts the Microsoft EULA: https://aka.ms/odbc18eula)"
+  run_quiet "ODBC driver" sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y msodbcsql18 mssql-tools18
+  after=$(dpkg-query -W -f='${Version}' msodbcsql18)
+  if [[ -z $before ]]; then
+    ok "Installed ODBC Driver 18 for SQL Server ($after), sqlcmd and bcp"
+  elif [[ $before != "$after" ]]; then
+    ok "ODBC Driver 18 updated: $before -> $after"
+  else
+    ok "ODBC Driver 18 ($after), sqlcmd and bcp up to date"
+  fi
 }
 
 step_azure() {
@@ -108,7 +129,7 @@ step_azure() {
     sudo chmod go+r /etc/apt/keyrings/microsoft.gpg
     printf 'Types: deb\nURIs: https://packages.microsoft.com/repos/azure-cli/\nSuites: %s\nComponents: main\nArchitectures: %s\nSigned-by: /etc/apt/keyrings/microsoft.gpg\n' \
       "$(lsb_release -cs)" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/azure-cli.sources >/dev/null
-    sudo apt-get update -qq
+    run_quiet "apt update" sudo apt-get update
   fi
   apt_install azure-cli
   ok "az $(az version --query '"azure-cli"' -o tsv 2>/dev/null)"
@@ -117,41 +138,58 @@ step_azure() {
 step_brew() {
   step "Homebrew packages"
   if [[ ! -x $BREW_BIN ]]; then
-    info "Installing Homebrew (a few minutes)..."
-    NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" >/dev/null
+    info "Installing Homebrew (takes a few minutes the first time)..."
+    local script
+    script=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
+    run_quiet "Homebrew install" env NONINTERACTIVE=1 /bin/bash -c "$script"
   fi
   load_brew
   export HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-  brew update --quiet >/dev/null 2>&1 || warn "brew update failed (offline?); using cached package info"
-  brew bundle --file "$DEVBOX_HOME/packages/Brewfile.base"
-  if has_profile dev; then brew bundle --file "$DEVBOX_HOME/packages/Brewfile.dev"; fi
-  brew cleanup --quiet >/dev/null 2>&1 || true
-  ok "Homebrew packages installed and up to date"
+  run_quiet --soft "brew update" brew update || warn "Could not refresh Homebrew (offline?); using cached package info"
+  brew_bundle "$DEVBOX_HOME/packages/Brewfile.base"
+  if has_profile dev; then brew_bundle "$DEVBOX_HOME/packages/Brewfile.dev"; fi
+  run_quiet --soft "brew cleanup" brew cleanup || true
+}
+
+# Install/upgrade one Brewfile and report only what changed.
+brew_bundle() {
+  local file=$1 installed upgraded total
+  info "Checking $(basename "$file") (installs new tools, upgrades outdated ones)..."
+  run_quiet "brew bundle $(basename "$file")" brew bundle --file "$file"
+  installed=$(sed -n 's/^Installing \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
+  upgraded=$(sed -n 's/^Upgrading \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
+  total=$(grep -cE '^(brew|cask) ' "$file" || true)
+  [[ -z $installed ]] || ok "Installed: $installed"
+  [[ -z $upgraded ]] || ok "Upgraded: $upgraded"
+  if [[ -z $installed && -z $upgraded ]]; then ok "All $total tools up to date"; fi
 }
 
 step_python() {
   step "Python $PYTHON_VERSION (managed by uv)"
-  uv python install "$PYTHON_VERSION" --quiet
-  ok "$(uv python find "$PYTHON_VERSION")"
+  run_quiet "uv python install" uv python install "$PYTHON_VERSION"
+  ok "$("$(uv python find "$PYTHON_VERSION")" --version) ready for projects"
 }
 
 step_ohmyzsh() {
   step "zsh + oh-my-zsh"
   if [[ ! -d $HOME/.oh-my-zsh ]]; then
-    RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c \
-      "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended >/dev/null
+    local script
+    script=$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)
+    run_quiet "oh-my-zsh install" env RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$script" "" --unattended
   else
-    git -C "$HOME/.oh-my-zsh" pull --quiet --ff-only 2>/dev/null || warn "Could not update oh-my-zsh (local changes?)"
+    run_quiet --soft "oh-my-zsh update" git -C "$HOME/.oh-my-zsh" pull --ff-only ||
+      warn "Could not update oh-my-zsh (offline, or local changes in ~/.oh-my-zsh)"
   fi
   local dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins" repo name
   for repo in zsh-users/zsh-autosuggestions zsh-users/zsh-syntax-highlighting zsh-users/zsh-history-substring-search; do
     name=${repo#*/}
     if [[ -d $dir/$name/.git ]]; then
-      git -C "$dir/$name" pull --quiet --ff-only 2>/dev/null || warn "Could not update $name"
+      run_quiet --soft "update $name" git -C "$dir/$name" pull --ff-only || warn "Could not update $name"
     else
-      git clone --quiet --depth 1 "https://github.com/$repo" "$dir/$name"
+      run_quiet "install $name" git clone --depth 1 "https://github.com/$repo" "$dir/$name"
     fi
   done
+  ok "oh-my-zsh and plugins up to date"
   local zsh_path current
   zsh_path=$(command -v zsh)
   current=$(getent passwd "$USER" | cut -d: -f7)
@@ -210,10 +248,9 @@ step_dotfiles() {
     warn "git name/email not set. Run: git config --global user.name \"..\"; git config --global user.email \"..\""
   fi
 
+  # Optional: when logged in to GitHub, git uses that login for your own repos.
   if gh auth status >/dev/null 2>&1; then
     gh auth setup-git >/dev/null 2>&1 && ok "git uses your GitHub login (gh)"
-  else
-    warn "Not logged in to GitHub yet. Run: gh auth login"
   fi
 }
 
@@ -259,18 +296,24 @@ step_vscode() {
 }
 
 finish() {
-  step "Done"
+  local elapsed=$((SECONDS - START_SECONDS))
+  touch "$STATE_DIR/installed"
+  step "Done in $((elapsed / 60))m $((elapsed % 60))s"
   "$DEVBOX_HOME/bin/devbox" doctor --quiet || true
-  cat <<EOF
+  if [[ $FIRST_RUN -eq 1 ]]; then
+    cat <<NEXT
 
   Next:
     1. Close this terminal and open a new Ubuntu one (zsh + new prompt).
-    2. Not logged in to GitHub?  gh auth login
-    3. First time on this PC?    devbox windows   (font, VS Code WSL extension, .wslconfig)
-    4. Start an analysis:        devbox new my-analysis && code my-analysis
+    2. On a Windows PC, run once:  devbox windows   (font, VS Code WSL extension, .wslconfig)
+    3. Start an analysis:          devbox new my-analysis && code my-analysis
 
-  Keep everything current with:  devbox update
-EOF
+  Keep everything current with:    devbox update   (the terminal reminds you when there's news)
+  Details of this run:             $LOG_FILE
+NEXT
+  else
+    info "Details of this run: $LOG_FILE"
+  fi
 }
 
 preflight

@@ -11,7 +11,7 @@ fi
 step() { printf '\n%s==> %s%s\n' "$C_BOLD$C_CYAN" "$*" "$C_OFF"; }
 info() { printf '    %s\n' "$*"; }
 ok()   { printf '    %s✓%s %s\n' "$C_GREEN" "$C_OFF" "$*"; }
-warn() { printf '    %s!%s %s\n' "$C_YELLOW" "$C_OFF" "$*" >&2; }
+warn() { printf '    %s!%s %s\n' "$C_YELLOW" "$C_OFF" "$*"; }
 fail() { printf '    %s✗%s %s\n' "$C_RED" "$C_OFF" "$*" >&2; }
 die()  { printf '%s✗ %s%s\n' "$C_RED" "$*" "$C_OFF" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -27,6 +27,26 @@ VALID_PROFILES=(azure dev)
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
 PYTHON_VERSION=3.13
 MSSQL_TOOLS_BIN=/opt/mssql-tools18/bin
+
+LOG_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/analyst-dev-box/install.log"
+LAST_OUTPUT=""   # temp file holding the output of the last run_quiet command
+
+# run_quiet [--soft] "what" cmd args...
+# Runs a chatty command with its output appended to $LOG_FILE (also kept in $LAST_OUTPUT so the
+# caller can summarise it). On failure, shows the last lines unless --soft. Returns the exit code.
+run_quiet() {
+  local soft=0 rc=0
+  if [[ $1 == --soft ]]; then soft=1; shift; fi
+  local what=$1; shift
+  [[ -n $LAST_OUTPUT ]] || LAST_OUTPUT=$(mktemp)
+  "$@" >"$LAST_OUTPUT" 2>&1 || rc=$?
+  { printf '\n### %s: %s (exit %s)\n' "$what" "$*" "$rc"; cat "$LAST_OUTPUT"; } >>"$LOG_FILE"
+  if [[ $rc -ne 0 && $soft -eq 0 ]]; then
+    fail "$what failed. Last lines (full log: $LOG_FILE):"
+    tail -n 20 "$LAST_OUTPUT" | sed 's/^/      /' >&2
+  fi
+  return "$rc"
+}
 
 load_brew() {
   if [[ -x $BREW_BIN ]]; then eval "$("$BREW_BIN" shellenv)"; fi

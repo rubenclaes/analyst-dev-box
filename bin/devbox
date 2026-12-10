@@ -18,6 +18,7 @@ devbox: analyst dev box for WSL
   devbox windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
   devbox changelog         show what changed recently
   devbox version           show the installed version
+  devbox uninstall         remove devbox's shell/git setup and restore your previous ~/.zshrc
 
 Repo: $DEVBOX_HOME
 EOF
@@ -48,6 +49,10 @@ cmd_doctor() {
   [[ ${1:-} == --quiet ]] && quiet=1
   check()   { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else fail "$1"; failures=$((failures + 1)); fi; }
   suggest() { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else warn "$1: not yet ($3)"; fi; }
+  optional() {
+    [[ $quiet -eq 1 ]] && return 0
+    if eval "$2" >/dev/null 2>&1; then ok "$1"; else info "- $1: not yet, optional ($3)"; fi
+  }
 
   step "devbox doctor"
   check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
@@ -64,7 +69,7 @@ cmd_doctor() {
   has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
   suggest "git name and email"               '[[ -n $(git config user.name) && -n $(git config user.email) ]]' \
                                              'git config --global user.name "..."; git config --global user.email "..."'
-  suggest "Logged in to GitHub"              'gh auth status' 'gh auth login'
+  optional "Logged in to GitHub"             'gh auth status' 'gh auth login, only needed for your own GitHub repos'
   if is_wsl; then
     suggest "VS Code reachable from WSL"     'have code' 'install VS Code on Windows, then open a new terminal'
     if have code; then
@@ -152,6 +157,44 @@ cmd_windows() {
   return "$status"
 }
 
+cmd_uninstall() {
+  step "Uninstall analyst-dev-box setup"
+  cat <<INFO
+    This restores your previous ~/.zshrc and removes devbox's git include and the devbox command.
+    Installed tools stay (Homebrew packages, uv, ODBC driver, VS Code extensions), as do
+    ~/.zshrc.local, your projects and this repo folder.
+INFO
+  if [[ ${1:-} != --yes ]]; then
+    local answer
+    read -rp "    Continue? [y/N] " answer
+    [[ $answer == [yY]* ]] || { info "Cancelled."; return 0; }
+  fi
+
+  if [[ -L $HOME/.zshrc && $(readlink -f "$HOME/.zshrc") == "$DEVBOX_HOME/dotfiles/zshrc" ]]; then
+    rm "$HOME/.zshrc"
+    local backup
+    backup=$(find "$HOME" -maxdepth 1 -name '.zshrc.pre-devbox.*' | sort | tail -n 1)
+    if [[ -n $backup ]]; then
+      mv "$backup" "$HOME/.zshrc"
+      ok "Restored your previous ~/.zshrc (from $(basename "$backup"))"
+    else
+      printf '# Minimal zsh config left after removing analyst-dev-box.\n[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local\n' >"$HOME/.zshrc"
+      ok "Replaced ~/.zshrc with a minimal one (you had none before devbox)"
+    fi
+  fi
+  git config --global --fixed-value --unset-all include.path "$DEVBOX_HOME/dotfiles/gitconfig" 2>/dev/null &&
+    ok "Removed devbox's git defaults from ~/.gitconfig"
+  if [[ -L $HOME/.local/bin/devbox ]]; then rm "$HOME/.local/bin/devbox" && ok "Removed the devbox command"; fi
+  rm -rf "$STATE_DIR" "$(dirname "$LOG_FILE")"
+  cat <<INFO
+
+    Done. Open a new terminal to use your restored shell config.
+    Your login shell is still zsh; to switch back to bash:  chsh -s /bin/bash
+    To delete the repo too:  rm -rf $DEVBOX_HOME
+    To reinstall later:      $DEVBOX_HOME/install.sh
+INFO
+}
+
 cmd=${1:-help}
 shift || true
 case "$cmd" in
@@ -162,6 +205,7 @@ case "$cmd" in
   add)       [[ -n ${1:-} ]] || die "Usage: devbox add PROFILE (${VALID_PROFILES[*]})"
              exec "$DEVBOX_HOME/install.sh" --profile "$1" ;;
   windows)   cmd_windows "$@" ;;
+  uninstall) cmd_uninstall "$@" ;;
   changelog) git -C "$DEVBOX_HOME" --no-pager log --format='%as  %s' -20 ;;
   version)   echo "analyst-dev-box $(git -C "$DEVBOX_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
   help|-h|--help) usage ;;

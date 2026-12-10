@@ -4,7 +4,10 @@ set -euxo pipefail
 export DEVBOX_GIT_NAME="CI Test" DEVBOX_GIT_EMAIL="ci@example.invalid"
 
 cd ~/analyst-dev-box
-time ./install.sh --yes            # bootstrap.sh already installed once: this proves re-runs work
+time ./install.sh --yes | tee /tmp/rerun.log   # bootstrap.sh already installed once: re-runs must work
+# An update should be short and calm: a summary, not every package name.
+grep -q 'Done in' /tmp/rerun.log
+if grep -E '^Using |^From https://' /tmp/rerun.log; then echo 'update output is too noisy'; exit 1; fi
 
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 export PATH="$HOME/.local/bin:$PATH"
@@ -36,3 +39,13 @@ git -C /tmp/demo-analysis ls-files | grep -qx .env && { echo '.env must not be c
 
 # Interactive zsh starts cleanly with the managed config.
 zsh -i -c 'echo "zsh ok: $DEVBOX_HOME"; type csvsql >/dev/null; csvsql /tmp/demo-analysis/data/sample.csv "select count(*) from t"'
+
+# Tab completion for devbox is registered.
+zsh -i -c 'whence -w _devbox && (( $+_comps[devbox] ))'
+
+# Uninstall restores a clean state.
+devbox uninstall --yes
+[[ ! -L ~/.zshrc ]]
+if git config --global --get-all include.path | grep analyst-dev-box; then echo 'git include not removed'; exit 1; fi
+[[ ! -e ~/.local/bin/devbox ]]
+echo "uninstall ok"
