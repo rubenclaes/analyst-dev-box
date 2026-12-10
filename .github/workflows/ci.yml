@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catch upstream breakage (Homebrew, Microsoft repos) before a colleague does
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck install.sh bin/devbox lib/common.sh tests/*.sh
+      - name: zsh syntax
+        run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
+      - name: JSON valid
+        run: jq -e . vscode/machine-settings.json dotfiles/devbox.omp.json >/dev/null
+
+  fresh-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install on a clean Ubuntu 24.04 container (twice)
+        run: docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash /src/tests/container-test.sh
+
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse windows/setup.ps1
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/windows/setup.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }

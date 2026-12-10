@@ -1,0 +1,141 @@
+# analyst-dev-box
+
+One-command setup for a data analyst workstation on **Windows + WSL (Ubuntu 24.04)**:
+SQL Server, Apache Pulsar, CSV/Excel, Python notebooks and VS Code, with one command to keep it all updated.
+
+```
+devbox update     # get the latest tools, patches and settings
+devbox doctor     # check everything works
+devbox new NAME   # start a new analysis project
+```
+
+## What you get
+
+| Area | Tools |
+|---|---|
+| **SQL Server** | Microsoft ODBC Driver 18, `sqlcmd`/`bcp`, the VS Code *SQL Server* extension, `pyodbc` in projects |
+| **Pulsar** | `pulsar-client` in projects + a read-only script to peek at topics |
+| **CSV / Excel** | DuckDB (`csvsql file.csv 'select ...'`), `csvlens` viewer, Rainbow CSV + Data Wrangler in VS Code |
+| **Python** | `uv` (Python 3.13, per-project virtualenvs), Jupyter, Ruff, Pylance |
+| **Shell** | zsh + oh-my-zsh, oh-my-posh prompt, `eza`, `bat`, `fzf` (Ctrl-R), `ripgrep` |
+| **Git** | GitHub CLI `gh`, readable diffs with `delta` |
+| **AI** | Claude Code CLI + VS Code extension |
+| **Optional** | `azure` profile (Azure CLI), `dev` profile (Node, Java, Go, kubectl + dev extensions) |
+
+## Install (about 15 minutes, once)
+
+### 1. Windows: install WSL and VS Code
+
+In **PowerShell**:
+
+```powershell
+wsl --install -d Ubuntu-24.04
+winget install --id Microsoft.VisualStudioCode --exact --scope user
+```
+
+Restart if asked. Open **Ubuntu** from the Start menu and choose a Linux username and password.
+
+### 2. Ubuntu: get the repo
+
+You need access to this private repo on GitHub (ask the owner for an invite). Then in the **Ubuntu** terminal:
+
+```bash
+sudo apt update && sudo apt install -y gh
+gh auth login            # GitHub.com > HTTPS > Login with a web browser
+gh repo clone rubenclaes/analyst-dev-box ~/analyst-dev-box
+```
+
+### 3. Ubuntu: run the installer
+
+```bash
+~/analyst-dev-box/install.sh
+```
+
+It asks for your Linux password once (for `sudo`) and your name/email for git commits.
+Optional extras: `~/analyst-dev-box/install.sh --profile azure` (or `azure,dev`).
+
+### 4. Windows side: fonts and VS Code WSL extension
+
+Open a **new** Ubuntu terminal, then:
+
+```bash
+devbox windows
+```
+
+Follow the two "click" steps it prints (choose the font in Windows Terminal and VS Code).
+Without the font, icons in the prompt and `ls` show as boxes.
+
+### 5. Check
+
+```bash
+devbox doctor
+```
+
+## Daily use
+
+```bash
+devbox new sales-q4          # new project with SQL Server / Pulsar / CSV examples
+cd sales-q4 && code .        # opens VS Code connected to WSL
+```
+
+Inside a project (see its README):
+
+```bash
+uv run scripts/query_sqlserver.py "SELECT TOP 10 * FROM dbo.Orders" data/orders.csv
+uv run scripts/read_pulsar.py 20
+uv run scripts/explore_csv.py data/orders.csv
+```
+
+Handy shell commands:
+
+| Command | Does |
+|---|---|
+| `csvsql file.csv 'select ... from t'` | SQL on a CSV, right in the terminal |
+| `csv file.csv` | scroll through a CSV |
+| `open .` / `open report.xlsx` | open the folder in Explorer, or the file in Excel |
+| `... \| clip` | copy output to the Windows clipboard |
+| Ctrl-R | fuzzy search your command history |
+
+**Keep your files inside Ubuntu** (`~/...`), not on `C:\` (`/mnt/c/...`). It's many times faster.
+From Windows Explorer you reach them at `\\wsl$\Ubuntu-24.04\home\<you>`.
+
+## Updating
+
+```bash
+devbox update
+```
+
+This downloads the latest version of this repo and re-runs the installer:
+Ubuntu security updates, Homebrew tools, oh-my-zsh, VS Code extensions and settings.
+Your own changes are kept (see below). Run it every week or two; `devbox doctor` tells you when you're behind.
+
+## Your own settings
+
+| File | Owned by | Notes |
+|---|---|---|
+| `~/.zshrc` | devbox | symlink into this repo, replaced on update |
+| `~/.zshrc.local` | **you** | aliases, exports, anything personal; never touched |
+| `~/.gitconfig` | **you** | your name/email; devbox only adds one `include` line |
+| VS Code WSL settings | shared | devbox adds missing defaults; values you change are kept |
+| `.env` in a project | **you** | passwords/tokens; git-ignored, never committed |
+
+If you already had a `~/.zshrc`, the installer moved it to `~/.zshrc.pre-devbox.<date>`.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Icons look like boxes `□` | Run `devbox windows`, then set the font in Windows Terminal / VS Code |
+| `code: command not found` | Install VS Code on Windows, open a new Ubuntu terminal, `devbox update` |
+| No internet inside Ubuntu on VPN | Uncomment `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`, then `wsl --shutdown` |
+| SQL Server: certificate error | Set `SQLSERVER_TRUST_CERT=yes` in the project's `.env` (internal servers) |
+| SQL Server: only Windows logins allowed | Windows authentication from Linux needs Kerberos; ask your admin for a SQL login |
+| Anything else | `devbox doctor`, then `devbox update` |
+
+## For maintainers
+
+- Add a tool: edit `packages/Brewfile.base` (or `apt.txt`, `vscode-extensions.base.txt`), commit, push.
+  Everyone gets it on their next `devbox update`.
+- Everything must be **re-runnable**: check before changing.
+- CI (`.github/workflows/ci.yml`) installs from scratch twice in a clean Ubuntu 24.04 container on every push and weekly.
+- Never commit personal data: no names, emails, hostnames, tokens or company-internal URLs.

@@ -1,0 +1,16 @@
+# System packages installed with apt. One per line; comments allowed.
+# Most CLI tools come from Homebrew (see Brewfile.base) so they stay current.
+
+build-essential   # needed by Homebrew and by some Python packages
+ca-certificates
+curl
+file
+git
+gnupg
+locales
+procps
+unzip
+zip
+zsh
+unixodbc-dev      # ODBC headers/libs used by pyodbc (SQL Server)
+wslu              # wslview: lets `gh auth login`, `az login` etc. open your Windows browser

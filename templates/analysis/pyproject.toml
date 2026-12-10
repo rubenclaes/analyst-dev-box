@@ -1,0 +1,22 @@
+[project]
+name = "__PROJECT_NAME__"
+version = "0.1.0"
+description = "Analysis project created with analyst-dev-box"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb",          # SQL on CSV / Parquet / DataFrames
+    "pandas",
+    "openpyxl",        # read/write .xlsx with pandas
+    "pyodbc",          # SQL Server (uses ODBC Driver 18 installed by devbox)
+    "pulsar-client",   # Apache Pulsar
+    "python-dotenv",   # loads connection settings from .env
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel",       # run notebooks in VS Code with this project's .venv
+    "ruff",
+]
+
+[tool.ruff]
+line-length = 100

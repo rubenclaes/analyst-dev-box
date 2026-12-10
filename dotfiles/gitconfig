@@ -1,0 +1,19 @@
+# Shared git defaults from analyst-dev-box, included from ~/.gitconfig.
+# Your name and email live in ~/.gitconfig itself, never in this repo.
+
+[init]
+	defaultBranch = main
+[core]
+	pager = delta
+	autocrlf = input          # keep Linux line endings in repos, even for files edited on Windows
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	line-numbers = true
+[merge]
+	conflictstyle = zdiff3
+[fetch]
+	prune = true
+[push]
+	autoSetupRemote = true

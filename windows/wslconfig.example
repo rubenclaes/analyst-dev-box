@@ -1,0 +1,15 @@
+# %USERPROFILE%\.wslconfig: settings for the WSL virtual machine.
+# Changes apply after running `wsl --shutdown` in PowerShell and reopening Ubuntu.
+# Docs: https://learn.microsoft.com/windows/wsl/wsl-config
+
+[wsl2]
+# Cap the RAM WSL may use (default: 50% of your PC's memory). Uncomment if your laptop feels slow.
+# memory=8GB
+
+# Use Windows' network stack directly. Can help with company VPNs and proxies; try it if
+# connections that work on Windows fail inside Ubuntu.
+# networkingMode=mirrored
+
+[experimental]
+# Give unused memory back to Windows gradually instead of holding on to it.
+autoMemoryReclaim=gradual

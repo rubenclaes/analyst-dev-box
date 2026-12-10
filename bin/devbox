@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# devbox: keep the analyst dev box installed, updated and healthy.
+set -euo pipefail
+
+DEVBOX_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+# shellcheck source=lib/common.sh
+source "$DEVBOX_HOME/lib/common.sh"
+load_brew
+
+usage() {
+  cat <<EOF
+devbox: analyst dev box for WSL
+
+  devbox update            get the latest version and apply it (packages, patches, settings)
+  devbox doctor            check that everything is installed and working
+  devbox new NAME          start a new analysis project (SQL Server, Pulsar, CSV, notebooks)
+  devbox add PROFILE       add an optional profile: ${VALID_PROFILES[*]}
+  devbox windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
+  devbox changelog         show what changed recently
+  devbox version           show the installed version
+
+Repo: $DEVBOX_HOME
+EOF
+}
+
+cmd_update() {
+  step "Fetching the latest analyst-dev-box"
+  local before after
+  before=$(git -C "$DEVBOX_HOME" rev-parse HEAD)
+  if [[ -n $(git -C "$DEVBOX_HOME" status --porcelain) ]]; then
+    warn "You have local edits in $DEVBOX_HOME; skipping the download, applying your local version."
+    warn "To undo your edits: git -C \"$DEVBOX_HOME\" stash"
+  elif ! git -C "$DEVBOX_HOME" pull --quiet --ff-only; then
+    warn "Could not download updates (offline or not logged in to GitHub?); applying the current version."
+  fi
+  after=$(git -C "$DEVBOX_HOME" rev-parse HEAD)
+  if [[ $before != "$after" ]]; then
+    ok "Updated. What's new:"
+    git -C "$DEVBOX_HOME" --no-pager log --format='      - %s' "$before..$after"
+  else
+    ok "Already on the latest version"
+  fi
+  exec "$DEVBOX_HOME/install.sh" "$@"
+}
+
+cmd_doctor() {
+  local quiet=0 failures=0
+  [[ ${1:-} == --quiet ]] && quiet=1
+  check()   { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else fail "$1"; failures=$((failures + 1)); fi; }
+  suggest() { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else warn "$1: $3"; fi; }
+
+  step "devbox doctor"
+  check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
+  check "Homebrew"                           'have brew'
+  check "uv + Python $PYTHON_VERSION"        'uv python find $PYTHON_VERSION'
+  check "DuckDB"                             'have duckdb'
+  check "GitHub CLI"                         'have gh'
+  check "Claude Code"                        'have claude'
+  check "oh-my-posh prompt"                  'have oh-my-posh'
+  check "ODBC Driver 18 for SQL Server"      'odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"'
+  check "sqlcmd"                             '[[ -x $MSSQL_TOOLS_BIN/sqlcmd ]]'
+  check "~/.zshrc managed by devbox"         '[[ $(readlink -f ~/.zshrc) == "$DEVBOX_HOME/dotfiles/zshrc" ]]'
+  has_profile azure && check "Azure CLI"     'have az'
+  has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
+  suggest "git name and email"               '[[ -n $(git config user.name) && -n $(git config user.email) ]]' \
+                                             'git config --global user.name "..."; git config --global user.email "..."'
+  suggest "Logged in to GitHub"              'gh auth status' 'gh auth login'
+  if is_wsl; then
+    suggest "VS Code reachable from WSL"     'have code' 'install VS Code on Windows, then open a new terminal'
+    if have code; then
+      local missing
+      missing=$(missing_extensions | tr '\n' ' ')
+      suggest "All VS Code extensions installed" '[[ -z $missing ]]' "missing: ${missing}- run devbox update"
+    fi
+    suggest "Nerd Font installed on Windows" 'nerd_font_installed' 'run: devbox windows'
+  fi
+  suggest "Up to date with GitHub"           'repo_up_to_date' 'run: devbox update'
+
+  if [[ $failures -gt 0 ]]; then
+    fail "$failures problem(s). Running 'devbox update' fixes most of them."
+    return 1
+  fi
+  [[ $quiet -eq 1 ]] && ok "Health check passed (details: devbox doctor)"
+  return 0
+}
+
+missing_extensions() {
+  local lists=("$DEVBOX_HOME/packages/vscode-extensions.base.txt")
+  has_profile dev && lists+=("$DEVBOX_HOME/packages/vscode-extensions.dev.txt")
+  comm -23 \
+    <(cat "${lists[@]}" | sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u) \
+    <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u)
+}
+
+nerd_font_installed() {
+  local win
+  win=$(windows_home)
+  compgen -G "/mnt/c/Windows/Fonts/*NerdFont*" >/dev/null ||
+    { [[ -n $win ]] && compgen -G "$win/AppData/Local/Microsoft/Windows/Fonts/*NerdFont*" >/dev/null; }
+}
+
+repo_up_to_date() {
+  git -C "$DEVBOX_HOME" fetch --quiet 2>/dev/null || return 0   # offline: don't nag
+  [[ $(git -C "$DEVBOX_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0) -eq 0 ]]
+}
+
+cmd_new() {
+  local name=${1:-}
+  [[ -n $name ]] || die "Usage: devbox new NAME"
+  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "Use letters, digits, '-', '_' or '.' in the project name."
+  [[ ! -e $name ]] || die "'$name' already exists here."
+  step "Creating analysis project '$name'"
+  cp -r "$DEVBOX_HOME/templates/analysis" "$name"
+  local pkg
+  pkg=$(tr '[:upper:]._' '[:lower:]--' <<<"$name")
+  sed -i "s/__PROJECT_NAME__/$pkg/" "$name/pyproject.toml"
+  sed -i "s/__PROJECT_NAME__/$name/" "$name/README.md"
+  cp "$name/.env.example" "$name/.env"
+  (
+    cd "$name"
+    uv sync --quiet
+    git init --quiet
+    git add -A
+    git commit --quiet -m "Start $name from analyst-dev-box template" 2>/dev/null || true
+  )
+  ok "Created ./$name"
+  cat <<EOF
+
+    cd $name
+    code .                   # open in VS Code (pick the .venv kernel for notebooks)
+    # fill in .env, then:
+    uv run scripts/query_sqlserver.py "SELECT TOP 10 name FROM sys.tables"
+    uv run scripts/read_pulsar.py
+    uv run scripts/explore_csv.py data/your-file.csv
+EOF
+}
+
+cmd_windows() {
+  is_wsl || die "This only works inside WSL."
+  have powershell.exe || die "powershell.exe not reachable from WSL (is Windows interop disabled?)."
+  step "Running Windows setup (a Windows prompt may ask for permission)"
+  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$DEVBOX_HOME/windows/setup.ps1")" "$@")
+}
+
+cmd=${1:-help}
+shift || true
+case "$cmd" in
+  update)    cmd_update "$@" ;;
+  install)   exec "$DEVBOX_HOME/install.sh" "$@" ;;
+  doctor)    cmd_doctor "$@" ;;
+  new)       cmd_new "$@" ;;
+  add)       [[ -n ${1:-} ]] || die "Usage: devbox add PROFILE (${VALID_PROFILES[*]})"
+             exec "$DEVBOX_HOME/install.sh" --profile "$1" ;;
+  windows)   cmd_windows "$@" ;;
+  changelog) git -C "$DEVBOX_HOME" --no-pager log --format='%as  %s' -20 ;;
+  version)   echo "analyst-dev-box $(git -C "$DEVBOX_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
+  help|-h|--help) usage ;;
+  *) usage; die "Unknown command: $cmd" ;;
+esac

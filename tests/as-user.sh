@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Second half of container-test.sh: runs as the non-root test user.
+set -euxo pipefail
+export DEVBOX_GIT_NAME="CI Test" DEVBOX_GIT_EMAIL="ci@example.invalid"
+
+cd ~/analyst-dev-box
+time ./install.sh --yes
+time ./install.sh --yes            # second run must also succeed (re-runnable)
+
+eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+export PATH="$HOME/.local/bin:$PATH"
+devbox doctor
+
+# Project template: dependencies install and SQL Server driver is visible to Python.
+cd /tmp
+devbox new demo-analysis
+cd demo-analysis
+uv run python -c "
+import duckdb, pandas, pulsar, pyodbc
+assert 'ODBC Driver 18 for SQL Server' in pyodbc.drivers(), pyodbc.drivers()
+print('template imports ok')
+"
+printf 'region,amount\nnorth,10\nsouth,5\nnorth,7\n' >data/sample.csv
+uv run scripts/explore_csv.py data/sample.csv
+uv run scripts/explore_csv.py data/sample.csv 'select region, sum(amount) from t group by all'
+git -C /tmp/demo-analysis ls-files | grep -qx .env && { echo '.env must not be committed'; exit 1; }
+
+# Interactive zsh starts cleanly with the managed config.
+zsh -i -c 'echo "zsh ok: $DEVBOX_HOME"; type csvsql >/dev/null; csvsql /tmp/demo-analysis/data/sample.csv "select count(*) from t"'

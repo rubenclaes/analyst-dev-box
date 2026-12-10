@@ -1,0 +1,83 @@
+# Managed by analyst-dev-box. ~/.zshrc is a symlink to this file and changes on `devbox update`.
+# Put your own settings, aliases and secrets-free exports in ~/.zshrc.local instead.
+
+# Repo location, resolved through the symlink (no hardcoded paths).
+export DEVBOX_HOME="${${(%):-%x}:A:h:h}"
+
+# --- PATH ---------------------------------------------------------------------
+if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+fi
+typeset -U path PATH   # no duplicate entries
+path=("$HOME/.local/bin" $path /opt/mssql-tools18/bin)
+
+# dev profile: Java and Go from Homebrew
+if [[ -d ${HOMEBREW_PREFIX:-/nonexistent}/opt/openjdk@21 ]]; then
+  export JAVA_HOME="$HOMEBREW_PREFIX/opt/openjdk@21"
+  path=("$JAVA_HOME/bin" $path)
+fi
+[[ -d $HOME/go/bin ]] && path+=("$HOME/go/bin")
+
+# --- oh-my-zsh ----------------------------------------------------------------
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME=""                           # the prompt comes from oh-my-posh below
+zstyle ':omz:update' mode disabled     # `devbox update` updates oh-my-zsh
+# zsh-syntax-highlighting must load before zsh-history-substring-search.
+plugins=(git zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search)
+[[ -f $ZSH/oh-my-zsh.sh ]] && source "$ZSH/oh-my-zsh.sh"
+
+# Up/Down arrows search history for what you've typed so far.
+if (( $+widgets[history-substring-search-up] )); then
+  bindkey '^[[A' history-substring-search-up
+  bindkey '^[[B' history-substring-search-down
+fi
+
+# --- History --------------------------------------------------------------------
+HISTSIZE=50000
+SAVEHIST=50000
+setopt HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE SHARE_HISTORY   # start a command with a space to keep it out of history
+
+# --- Prompt ---------------------------------------------------------------------
+if (( $+commands[oh-my-posh] )); then
+  eval "$(oh-my-posh init zsh --config "$DEVBOX_HOME/dotfiles/devbox.omp.json")"
+fi
+
+# --- Tools ----------------------------------------------------------------------
+if (( $+commands[fzf] )) && fzf --zsh &>/dev/null; then source <(fzf --zsh); fi   # Ctrl-R history, Ctrl-T files (fzf >= 0.48)
+(( $+commands[uv] )) && eval "$(uv generate-shell-completion zsh)"
+
+if (( $+commands[eza] )); then
+  alias ls='eza --icons --group-directories-first'
+  alias ll='eza -lah --icons --group-directories-first --git'
+  alias lt='eza --tree --level=2 --icons'
+fi
+(( $+commands[bat] )) && alias cat='bat --paging=never'
+
+if (( $+commands[code] )); then
+  export EDITOR='code --wait'
+else
+  export EDITOR='nano'
+fi
+
+# --- WSL <-> Windows ------------------------------------------------------------
+if [[ -n $WSL_DISTRO_NAME ]]; then
+  # open .            -> Windows Explorer here
+  # open report.xlsx  -> opens the file in its Windows app (Excel, ...)
+  open() { explorer.exe "$(wslpath -w "${1:-.}")" || true; }
+  # Copy command output to the Windows clipboard:  ... | clip
+  alias clip='clip.exe'
+  export BROWSER=wslview
+fi
+
+# --- Data helpers -----------------------------------------------------------------
+# csv FILE            -> scroll through a CSV in the terminal
+# csvsql FILE 'SQL'   -> query a CSV with DuckDB, the file is available as table t
+#   e.g. csvsql sales.csv 'select region, sum(amount) from t group by all'
+csv() { csvlens "$@"; }
+csvsql() {
+  [[ $# -eq 2 ]] || { echo "usage: csvsql FILE 'SQL using table t'"; return 1; }
+  duckdb -c "create view t as select * from read_csv_auto('$1'); $2"
+}
+
+# --- Personal overrides (never touched by devbox) --------------------------------------
+[[ -f $HOME/.zshrc.local ]] && source "$HOME/.zshrc.local"

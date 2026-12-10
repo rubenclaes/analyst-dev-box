@@ -1,0 +1,26 @@
+# Installed for everyone. `devbox update` installs new entries and upgrades existing ones.
+
+# --- Shell & terminal -------------------------------------------------------
+brew "oh-my-posh"   # prompt
+brew "eza"          # better `ls`
+brew "bat"          # better `cat` with syntax highlighting
+brew "fzf"          # fuzzy finder (Ctrl-R history search, Ctrl-T files)
+brew "ripgrep"      # fast text search: rg
+brew "fd"           # fast file find
+brew "tree"
+brew "tmux"
+
+# --- Git & GitHub -----------------------------------------------------------
+brew "gh"           # GitHub CLI
+brew "git-delta"    # readable git diffs
+
+# --- Data -------------------------------------------------------------------
+brew "uv"           # Python versions, virtualenvs and packages
+brew "duckdb"       # SQL directly on CSV / Parquet / Excel files
+brew "csvlens"      # scroll through big CSVs in the terminal
+brew "jq"           # JSON on the command line
+brew "yq"           # YAML on the command line
+brew "httpie"       # friendly HTTP client: http GET ...
+
+# --- AI ---------------------------------------------------------------------
+cask "claude-code"  # Claude Code CLI (the VS Code extension is installed separately)

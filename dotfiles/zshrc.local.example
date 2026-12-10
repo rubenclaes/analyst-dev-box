@@ -1,0 +1,8 @@
+# ~/.zshrc.local: your personal shell settings. analyst-dev-box never overwrites this file.
+# Loaded last, so anything here wins over the shared ~/.zshrc.
+#
+# Examples:
+#   alias proj='cd ~/projects'
+#   export PULSAR_URL="pulsar://my-broker:6650"
+#
+# Don't put passwords or tokens here. Keep them in a project's .env file (git-ignored).
