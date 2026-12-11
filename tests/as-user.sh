@@ -165,6 +165,21 @@ fi
 kill "$tls_server"
 rm -rf "$ca"
 
+# gitleaks: a commit with a token is stopped, a clean one goes through, the repo's own hooks still run.
+repo=$(mktemp -d)
+git -C "$repo" init -q
+printf '#!/bin/sh\ntouch "$(git rev-parse --git-dir)/own-hook-ran"\n' >"$repo/.git/hooks/commit-msg"
+chmod +x "$repo/.git/hooks/commit-msg"
+echo notes >"$repo/README.md"
+git -C "$repo" add README.md && git -C "$repo" commit -qm clean
+[[ -f $repo/.git/own-hook-ran ]]
+echo "token = ghp_$(openssl rand -hex 18)" >"$repo/app.env"
+git -C "$repo" add app.env
+if git -C "$repo" commit -qm leak 2>/tmp/leak.log; then echo 'a token got committed'; exit 1; fi
+says 'Commit stopped' cat /tmp/leak.log
+git -C "$repo" commit -qm 'on purpose' --no-verify
+rm -rf "$repo"
+
 # Uninstall restores a clean state, keeping MCP servers that aren't dataden's.
 jq '.mcpServers.mine = {"type": "http", "url": "https://example.invalid/mcp"}' ~/.copilot/mcp-config.json >/tmp/mcp.json &&
   mv /tmp/mcp.json ~/.copilot/mcp-config.json
@@ -174,4 +189,5 @@ dataden uninstall --yes
 if claude mcp get markitdown >/dev/null 2>&1; then echo 'markitdown left in Claude Code'; exit 1; fi
 if git config --global --get-all include.path | grep dataden; then echo 'git include not removed'; exit 1; fi
 [[ ! -e ~/.local/bin/dataden ]]
+[[ -z $(git config --global --get core.hooksPath || true) ]]
 echo "uninstall ok"

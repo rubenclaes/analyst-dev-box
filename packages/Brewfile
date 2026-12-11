@@ -20,6 +20,7 @@ brew "uv"           # Python environments and packages without changing system P
 # --- Git & GitHub -----------------------------------------------------------
 brew "gh"           # GitHub CLI: PRs, issues and repos from the terminal (gh pr list)
 brew "git-delta"    # readable git diffs
+brew "gitleaks"     # stops commits that contain passwords, tokens or keys (global git hook)
 brew "lazygit"      # friendly git in the terminal: stage, commit, branch, resolve conflicts
 
 # --- API contracts & data ---------------------------------------------------------

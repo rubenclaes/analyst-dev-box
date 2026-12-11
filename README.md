@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.s
 
 - **Data:** DuckDB, SQLite, Python with uv, `csvlens`, `jq`, `yq`
 - **APIs:** AsyncAPI CLI, vacuum (OpenAPI), HTTPie
-- **Git:** GitHub CLI, lazygit, delta
+- **Git:** GitHub CLI, lazygit, delta, gitleaks (stops commits that contain secrets)
 - **Terminal:** zsh, oh-my-posh, fzf, ripgrep, fd, bat, eza, tldr, btop, zellij, tmux
 - **Cloud and dev:** Azure CLI, Atlassian CLI, Node, Java 21, Go, kubectl
 - **AI:** Claude Code, Copilot CLI, MCP servers for Atlassian and MarkItDown

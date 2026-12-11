@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Global git hook from dataden: core.hooksPath points at links to this file, one per hook name.
+# 1. pre-commit: gitleaks checks the staged changes for passwords, tokens and keys.
+# 2. Every hook then runs the repository's own hook from .git/hooks, so git-lfs, pre-commit and
+#    similar tools keep working.
+hook=${0##*/}
+if [[ $hook == pre-commit ]] && command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose --log-level error >&2; then
+    red='' off=''
+    if [[ -t 2 ]]; then red=$'\e[31m' off=$'\e[0m'; fi
+    printf '\n%s✗ Commit stopped: this looks like a password, token or key (see above).%s\n' "$red" "$off" >&2
+    printf '  Take it out (secrets belong in a git-ignored .env file), then commit again.\n' >&2
+    printf '  Not a secret? Add  # gitleaks:allow  at the end of that line, or commit with --no-verify.\n\n' >&2
+    exit 1
+  fi
+fi
+own="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/$hook"
+if [[ -x $own ]]; then exec "$own" "$@"; fi
+exit 0

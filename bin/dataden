@@ -132,6 +132,8 @@ cmd_doctor() {
   check "Python and uv"                      'have uv && /usr/bin/python3 -c "import venv, ensurepip, sqlite3"'
   check "DuckDB and SQLite"                  'have duckdb && have sqlite3'
   check "GitHub CLI"                         'have gh'
+  suggest "Commits checked for secrets"      'have gitleaks && [[ $(git config --global core.hooksPath) == "$STATE_DIR/git-hooks" ]]' \
+                                             'run: dataden update'
   check "AsyncAPI CLI and vacuum"            'have asyncapi && have vacuum'
   suggest "AsyncAPI usage tracking off"      'asyncapi_tracking_off' 'run: dataden update'
   check "Azure CLI"                          'have az'
@@ -215,8 +217,8 @@ uninstall_mcp() {
 cmd_uninstall() {
   step "Uninstall dataden setup"
   cat <<INFO
-    This restores your previous ~/.zshrc and removes dataden's git include, the MCP servers it
-    added (unless you changed them) and the dataden command.
+    This restores your previous ~/.zshrc and removes dataden's git include and hooks, the MCP
+    servers it added (unless you changed them) and the dataden command.
     Installed tools stay (Homebrew packages, VS Code extensions), as do
     ~/.zshrc.local, your projects and this repo folder.
 INFO
@@ -241,6 +243,9 @@ INFO
   git config --global --fixed-value --unset-all include.path "$DATADEN_HOME/dotfiles/gitconfig" 2>/dev/null &&
     ok "Removed dataden's git defaults from ~/.gitconfig"
   uninstall_mcp
+  if [[ $(git config --global --get core.hooksPath || true) == "$STATE_DIR/git-hooks" ]]; then
+    git config --global --unset core.hooksPath && ok "Removed dataden's git hooks (secret check)"
+  fi
   if [[ -L $HOME/.local/bin/dataden ]]; then rm "$HOME/.local/bin/dataden" && ok "Removed the dataden command"; fi
   rm -rf "$STATE_DIR" "$(dirname "$LOG_FILE")"
   cat <<INFO

@@ -339,7 +339,29 @@ step_dotfiles() {
     gh auth setup-git >/dev/null 2>&1 && ok "git uses your GitHub login (gh)"
   fi
 
+  setup_git_hooks
   setup_mcp
+}
+
+# Every hook name git uses on a workstation. reference-transaction and fsmonitor-watchman are left
+# out: they run on almost every git command, and repositories rarely bring their own.
+GIT_HOOKS=(applypatch-msg pre-applypatch post-applypatch pre-commit pre-merge-commit prepare-commit-msg
+  commit-msg post-commit pre-rebase post-checkout post-merge pre-push post-rewrite pre-auto-gc
+  post-index-change push-to-checkout sendemail-validate)
+
+# A global hooks folder whose pre-commit runs gitleaks; each hook then runs the repo's own hook.
+setup_git_hooks() {
+  local dir="$STATE_DIR/git-hooks" current name
+  current=$(git config --global --get core.hooksPath || true)
+  if [[ -n $current && $current != "$dir" ]]; then
+    warn "You have your own global git hooks ($current), so dataden leaves them alone."
+    info "To check for secrets before a commit there, add: gitleaks git --pre-commit --staged"
+    return 0
+  fi
+  mkdir -p "$dir"
+  for name in "${GIT_HOOKS[@]}"; do ln -sfn "$DATADEN_HOME/dotfiles/git-hook" "$dir/$name"; done
+  [[ $current == "$dir" ]] || git config --global core.hooksPath "$dir"
+  ok "Commits are checked for passwords and tokens (gitleaks)"
 }
 
 # MCP servers for AI agents in WSL (Copilot in VS Code, Copilot CLI and Claude Code), from
