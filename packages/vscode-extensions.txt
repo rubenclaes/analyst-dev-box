@@ -1,4 +1,4 @@
-# VS Code extensions installed into WSL for everyone.
+# VS Code extensions installed into WSL.
 
 # API contracts
 asyncapi.asyncapi-preview      # preview AsyncAPI specs (channels, messages, schemas)
@@ -27,3 +27,14 @@ mechatroner.rainbow-csv        # colored CSV columns
 editorconfig.editorconfig
 streetsidesoftware.code-spell-checker
 gruntfuggly.todo-tree
+
+# Development
+vscjava.vscode-java-pack       # Java
+vscjava.vscode-maven
+golang.go                      # Go
+dbaeumer.vscode-eslint         # JavaScript/TypeScript linting
+esbenp.prettier-vscode         # formatting for JS, JSON, YAML, Markdown
+redhat.vscode-xml
+ms-azuretools.vscode-containers
+ms-playwright.playwright
+pflannery.vscode-versionlens   # shows newer versions of your dependencies

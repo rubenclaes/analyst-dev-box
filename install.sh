@@ -16,16 +16,11 @@ usage() {
   cat <<EOF
 Usage: ./install.sh [options]
 
-  -p, --profile LIST   add optional profiles (comma separated): ${VALID_PROFILES[*]}
-                         azure  Azure CLI (az)
-                         dev    Node, Java, Go, kubectl + developer VS Code extensions
   -y, --yes            never prompt (git name/email from DATADEN_GIT_NAME / DATADEN_GIT_EMAIL)
       --dry-run        run the checks and questions, show the plan, change nothing
       --skip-vscode    don't install VS Code extensions or settings
       --no-windows     don't run the Windows-side setup (font, VS Code WSL extension)
   -h, --help           show this help
-
-Profiles are remembered, so later runs and 'dataden update' keep them.
 EOF
 }
 
@@ -33,11 +28,11 @@ ASSUME_YES=0
 DRY_RUN=0
 SKIP_VSCODE=0
 NO_WINDOWS=0
-NEW_PROFILES=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -p|--profile) NEW_PROFILES="${2:-}"; shift 2 ;;
-    --profile=*)  NEW_PROFILES="${1#*=}"; shift ;;
+    # Profiles are gone (everything is installed); accepted so old scripts keep working.
+    -p|--profile) shift 2 2>/dev/null || shift ;;
+    --profile=*)  shift ;;
     -y|--yes)     ASSUME_YES=1; shift ;;
     --dry-run)    DRY_RUN=1; shift ;;
     --skip-vscode) SKIP_VSCODE=1; shift ;;
@@ -81,7 +76,7 @@ trap on_error ERR
 
 declare -A STAGE_TITLE=(
   [step_apt]="Ubuntu packages and updates"
-  [step_azure]="Azure CLI"
+  [step_azure]="Azure CLI and Atlassian CLI"
   [step_brew]="Command-line tools (Homebrew)"
   [step_dotfiles]="Shell, git, Pulsar and MCP settings"
   [step_ohmyzsh]="zsh and prompt"
@@ -126,7 +121,7 @@ check_system() {
   fi
   local free_gb
   free_gb=$(df -Pk "$HOME" | awk 'NR == 2 {print int($4 / 1048576)}')
-  if [[ ${free_gb:-0} -ge 4 ]]; then ok "${free_gb} GB free disk space"; else warn "Only ${free_gb} GB free; about 4 GB is needed."; fi
+  if [[ ${free_gb:-0} -ge 8 ]]; then ok "${free_gb} GB free disk space"; else warn "Only ${free_gb} GB free; about 8 GB is needed."; fi
 }
 
 # Every question is asked here, before any work starts, so the rest runs unattended.
@@ -151,6 +146,7 @@ interview() {
     - A read-only Pulsar browser: dataden pulsar topics / peek / stats
     - Data: DuckDB (SQL on CSV/Parquet), SQLite, Python and uv
     - Git: GitHub CLI (gh), lazygit and readable diffs
+    - Cloud and development: Azure CLI, Atlassian CLI (Jira), Node, Java 21, Go and kubectl
     - AI: Claude Code and GitHub Copilot CLI, with MCP servers for Atlassian and MarkItDown
     - A friendly terminal: zsh, a clean prompt, fuzzy history search (Ctrl-R)
     - VS Code extensions for specs, Python, SQLite, Markdown and Git$([[ $NO_WINDOWS -eq 0 ]] && printf '\n    - On Windows: the terminal font and the VS Code WSL extension')
@@ -188,19 +184,6 @@ get_sudo() {
   SUDO_KEEPALIVE_PID=$!
 }
 
-setup_profiles() {
-  local p
-  for p in ${NEW_PROFILES//,/ }; do
-    [[ " ${VALID_PROFILES[*]} " == *" $p "* ]] || die "Unknown profile '$p'. Valid: ${VALID_PROFILES[*]}"
-  done
-  [[ $DRY_RUN -eq 0 ]] || return 0
-  mkdir -p "$STATE_DIR"
-  for p in ${NEW_PROFILES//,/ }; do
-    has_profile "$p" || echo "$p" >>"$PROFILES_FILE"
-  done
-  touch "$PROFILES_FILE"
-}
-
 apt_install() {
   run_quiet "Installing Ubuntu packages" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }
@@ -218,7 +201,6 @@ step_apt() {
 }
 
 step_azure() {
-  has_profile azure || return 0
   stage
   if [[ ! -f /etc/apt/sources.list.d/azure-cli.sources ]]; then
     sudo mkdir -p /etc/apt/keyrings
@@ -228,8 +210,16 @@ step_azure() {
       "$(lsb_release -cs)" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/azure-cli.sources >/dev/null
     run_quiet "Refreshing the Ubuntu package list" sudo apt-get update
   fi
-  apt_install azure-cli
-  ok "az $(az version --query '"azure-cli"' -o tsv 2>/dev/null)"
+  if [[ ! -f /etc/apt/sources.list.d/acli.list ]]; then
+    sudo mkdir -p -m 755 /etc/apt/keyrings
+    curl -fsSL https://acli.atlassian.com/gpg/public-key.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/acli-archive-keyring.gpg
+    sudo chmod go+r /etc/apt/keyrings/acli-archive-keyring.gpg
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/acli-archive-keyring.gpg] https://acli.atlassian.com/linux/deb stable main" |
+      sudo tee /etc/apt/sources.list.d/acli.list >/dev/null
+    run_quiet "Refreshing the Ubuntu package list" sudo apt-get update
+  fi
+  apt_install azure-cli acli
+  ok "az $(az version --query '"azure-cli"' -o tsv 2>/dev/null), acli $(acli --version 2>/dev/null | awk '{print $3}')"
 }
 
 step_brew() {
@@ -242,9 +232,13 @@ step_brew() {
   load_brew
   export HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1
   run_quiet --soft "Refreshing Homebrew" brew update || warn "Could not refresh Homebrew (offline?); using cached package info"
-  brew_bundle "$DATADEN_HOME/packages/Brewfile.base"
-  if has_profile dev; then brew_bundle "$DATADEN_HOME/packages/Brewfile.dev"; fi
+  brew_bundle "$DATADEN_HOME/packages/Brewfile"
   run_quiet --soft "Tidying up old versions" brew cleanup || true
+
+  # Company certificates (dataden certs): pick up new ones from Windows, and re-add them to Java after an upgrade.
+  if compgen -G "$CERT_DIR/*.crt" >/dev/null; then
+    "$DATADEN_HOME/bin/dataden" certs --refresh || warn "Could not refresh company certificates. Run: dataden certs"
+  fi
 
   # The AsyncAPI CLI sends anonymous usage data by default. CI=true keeps the opt-out itself from reporting.
   if have asyncapi && ! asyncapi_tracking_off; then
@@ -396,6 +390,10 @@ setup_mcp() {
                      | select((.key | IN($ours[])) and (.value.command // "" | endswith("/uvx")))
                      | [.key, .value.command] + .value.args | @tsv' "$defaults" "$config")
 
+  # The same MarkItDown that `dataden convert` uses (quick when it's already cached).
+  run_quiet --soft "Preparing dataden convert (MarkItDown)" uvx --python 3.12 --from 'markitdown[all]' markitdown --help ||
+    warn "Could not prepare dataden convert; it downloads on first use instead"
+
   if ((${#new[@]} == 0)); then
     configured=$(jq -r '.mcpServers // {} | keys | join(", ")' "$config")
     ok "MCP servers: ${configured:-none}"
@@ -412,11 +410,9 @@ step_vscode() {
     warn "'code' not found. Install VS Code on Windows (see README), open a new Ubuntu terminal, then run: dataden update"
     return 0
   fi
-  local lists=("$DATADEN_HOME/packages/vscode-extensions.base.txt")
-  has_profile dev && lists+=("$DATADEN_HOME/packages/vscode-extensions.dev.txt")
   local installed want ext added=() failed=()
   installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
-  want=$(cat "${lists[@]}" | sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u)
+  want=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$DATADEN_HOME/packages/vscode-extensions.txt" | tr '[:upper:]' '[:lower:]' | sort -u)
   for ext in $want; do
     if ! grep -qxF "$ext" <<<"$installed"; then
       if run_quiet --soft "Installing extension $ext" code --install-extension "$ext" --force; then
@@ -493,12 +489,9 @@ NEXT
 }
 
 check_system
-setup_profiles
 interview
 
-STAGES=(step_apt)
-if has_profile azure; then STAGES+=(step_azure); fi
-STAGES+=(step_brew step_dotfiles step_ohmyzsh)   # dotfiles before oh-my-zsh, so its installer keeps our ~/.zshrc
+STAGES=(step_apt step_azure step_brew step_dotfiles step_ohmyzsh)   # dotfiles before oh-my-zsh, so its installer keeps our ~/.zshrc
 if [[ $DO_WINDOWS -eq 1 ]]; then STAGES+=(step_windows); fi
 if [[ $SKIP_VSCODE -eq 0 ]]; then STAGES+=(step_vscode); fi
 STAGE_TOTAL=${#STAGES[@]}
@@ -509,6 +502,7 @@ if [[ $DRY_RUN -eq 1 ]]; then
   exit 0
 fi
 
+mkdir -p "$STATE_DIR"
 get_sudo
 STAGE_SECONDS=()
 for fn in "${STAGES[@]}"; do

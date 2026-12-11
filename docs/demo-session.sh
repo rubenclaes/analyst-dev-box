@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The scripted terminal sessions behind the README screenshots: real dataden commands, typed at
 # human speed, in the try image (tests/try.sh) with its sample files and fake Pulsar cluster.
-#   bash docs/demo-session.sh SCENE    (main, doctor, spec-check, spec-diff, pulsar)
+#   bash docs/demo-session.sh SCENE    (main, doctor, spec-check, spec-diff, pulsar, convert, net, login, memory)
 # make-demo.py runs a scene in a pseudo-terminal and renders the final screen.
 set -euo pipefail
 
@@ -24,6 +24,10 @@ case ${1:-main} in
   spec-diff)  cd specs; run "dataden spec diff orders-v1.asyncapi.yaml orders-v2.asyncapi.yaml" ;;
   pulsar)     run "dataden pulsar topics acme/events"; run "dataden pulsar peek acme/events/customers 1"
               run "dataden pulsar stats acme/events/customers" ;;
+  convert)    run "dataden convert sales.xlsx"; run "head -n 6 sales.md" ;;
+  net)        run "dataden net" ;;
+  login)      run "dataden login" ;;
+  memory)     run "dataden memory" ;;
   *) echo "Unknown scene: $1" >&2; exit 1 ;;
 esac
 prompt

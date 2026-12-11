@@ -11,11 +11,22 @@ source "$DATADEN_HOME/lib/logo.sh"
 source "$DATADEN_HOME/lib/pulsar.sh"
 # shellcheck source=lib/spec.sh
 source "$DATADEN_HOME/lib/spec.sh"
+# shellcheck source=lib/network.sh
+source "$DATADEN_HOME/lib/network.sh"
+# shellcheck source=lib/housekeeping.sh
+source "$DATADEN_HOME/lib/housekeeping.sh"
+# shellcheck source=lib/accounts.sh
+source "$DATADEN_HOME/lib/accounts.sh"
 load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
-if spinner_enabled; then trap 'printf "\e[?25h"' EXIT; fi   # never leave the cursor hidden (e.g. after Ctrl-C)
+on_exit() {
+  rm -f "${LAST_OUTPUT:-}"
+  if spinner_enabled; then printf '\e[?25h'; fi   # never leave the cursor hidden (e.g. after Ctrl-C)
+}
+trap on_exit EXIT
 
-COMMANDS=(update doctor spec pulsar add windows welcome logo changelog version uninstall help)
+COMMANDS=(update doctor clean memory net certs backup report login jira convert share spec pulsar windows
+  welcome logo changelog version uninstall help)
 
 _help_section() { printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_OFF"; }
 _help() { printf '    %s%-22s%s %s\n' "$C_ACCENT" "$1" "$C_OFF" "$2"; }
@@ -26,20 +37,31 @@ usage() {
   printf '%sdataden%s %s· a cozy den for your data%s\n' "$C_BOLD" "$C_OFF" "$C_DIM" "$C_OFF"
   printf '  %sUsage: dataden <command>%s\n' "$C_DIM" "$C_OFF"
   _help_section "Data and APIs"
-  _help "spec check [FILE…]" "validate AsyncAPI/OpenAPI files (all in this folder by default)"
+  _help "spec check [FILE]" "validate AsyncAPI/OpenAPI files (all in this folder by default)"
   _help "spec diff FILE" "what changed in an AsyncAPI spec vs main; does it break consumers?"
   _help "pulsar topics T/NS" "list the topics in a namespace"
   _help "pulsar peek TOPIC [N]" "show the first N messages (--latest for the newest), read-only"
   _help "pulsar stats TOPIC" "message count, size and backlog per subscription"
   _help "pulsar setup" "save the Pulsar admin URL and token"
+  _help_section "Work"
+  _help "login" "sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed"
+  _help "jira [KEY-123]" "your open Jira work items, or one of them"
+  _help "convert FILE" "Word, Excel, PowerPoint or PDF to Markdown"
+  _help "share FILE" "copy to your Windows Downloads and show it in Explorer"
   _help_section "Keep it running"
   _help "update" "the latest tools, settings and fixes"
   _help "doctor" "check that everything works"
-  _help "add azure|dev" "optional extras: Azure CLI, or Node, Java and Go"
-  _help "windows" "Windows side: Nerd Font, VS Code WSL extension, .wslconfig"
+  _help "net" "check the connections you need (GitHub, Azure, Atlassian, packages)"
+  _help "certs" "trust your company's certificates (fixes \"certificate not trusted\")"
+  _help "clean [--compact]" "free disk space (and give it back to Windows)"
+  _help "memory [8GB]" "memory use, and WSL's limit"
+  _help "backup [--full]" "your projects and settings, to Documents\\dataden-backups"
+  _help "report" "a zip for IT or a colleague, on your Desktop"
+  _help "windows" "Windows side: Terminal, Nerd Font, VS Code WSL extension"
   _help_section "More"
   _help "welcome" "logo, greeting and a tip (first terminal of the day)"
-  _help "changelog · version" "what changed recently, and which version you have"
+  _help "changelog" "what changed recently"
+  _help "version" "which version you have"
   _help "uninstall" "remove dataden's shell, git and MCP setup"
   printf '\n  %sRepo: %s%s\n\n' "$C_DIM" "$(tilde "$DATADEN_HOME")" "$C_OFF"
 }
@@ -112,8 +134,8 @@ cmd_doctor() {
   check "GitHub CLI"                         'have gh'
   check "AsyncAPI CLI and vacuum"            'have asyncapi && have vacuum'
   suggest "AsyncAPI usage tracking off"      'asyncapi_tracking_off' 'run: dataden update'
-  has_profile azure && check "Azure CLI"     'have az'
-  has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
+  check "Azure CLI"                          'have az'
+  check "Node, Java 21 and Go"               'have node && have go && [[ -x $HOMEBREW_PREFIX/opt/openjdk@21/bin/java ]]'
   section "AI"
   check "Claude Code"                        'have claude'
   check "GitHub Copilot CLI"                 'have copilot'
@@ -130,7 +152,7 @@ cmd_doctor() {
   fi
   section "Connections"
   optional "Pulsar connection set up"       '[[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]]' 'dataden pulsar setup'
-  optional "Logged in to GitHub"             'gh auth status' 'gh auth login, only needed for your own GitHub repos'
+  optional "Logged in to GitHub"             'gh auth status' 'gh auth login'
   suggest "Up to date with GitHub"           'repo_up_to_date' 'run: dataden update'
 
   if [[ $failures -gt 0 ]]; then
@@ -150,10 +172,8 @@ cmd_doctor() {
 }
 
 missing_extensions() {
-  local lists=("$DATADEN_HOME/packages/vscode-extensions.base.txt")
-  has_profile dev && lists+=("$DATADEN_HOME/packages/vscode-extensions.dev.txt")
   comm -23 \
-    <(cat "${lists[@]}" | sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u) \
+    <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$DATADEN_HOME/packages/vscode-extensions.txt" | tr '[:upper:]' '[:lower:]' | sort -u) \
     <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' | sort -u)
 }
 
@@ -171,19 +191,8 @@ repo_up_to_date() {
 
 cmd_windows() {
   is_wsl || die "This only works inside WSL."
-  have powershell.exe || die "powershell.exe not reachable from WSL (is Windows interop disabled?)."
   step "Running Windows setup (a Windows prompt may ask for permission)"
-  # Windows won't run scripts directly from the Linux filesystem (\\wsl.localhost\...),
-  # so copy them to the Windows temp folder first.
-  local wtemp ltemp status=0
-  wtemp=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
-  [[ -n $wtemp ]] || die "Could not find the Windows temp folder."
-  ltemp="$(wslpath "$wtemp")/dataden"
-  rm -rf "$ltemp" && mkdir -p "$ltemp"
-  cp "$DATADEN_HOME"/windows/* "$ltemp/"
-  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$ltemp/setup.ps1")" "$@") || status=$?
-  rm -rf "$ltemp"
-  return "$status"
+  run_windows_script setup.ps1 -Distro "$WSL_DISTRO_NAME" "$@"
 }
 
 # Remove the MCP servers dataden added, but only entries that still match dataden's defaults.
@@ -249,9 +258,19 @@ case "$cmd" in
   update)    cmd_update "$@" ;;
   install)   exec "$DATADEN_HOME/install.sh" "$@" ;;
   doctor)    cmd_doctor "$@" ;;
-  add)       [[ -n ${1:-} ]] || die "Usage: dataden add PROFILE (${VALID_PROFILES[*]})"
-             exec "$DATADEN_HOME/install.sh" --profile "$1" ;;
+  add)       ok "Azure CLI, Node, Java and Go are part of every install now; checking they're there."
+             exec "$DATADEN_HOME/install.sh" ;;
   windows)   cmd_windows "$@" ;;
+  clean)     cmd_clean "$@" ;;
+  memory)    cmd_memory "$@" ;;
+  net)       cmd_net "$@" ;;
+  certs)     cmd_certs "$@" ;;
+  backup)    cmd_backup "$@" ;;
+  report)    cmd_report "$@" ;;
+  login)     cmd_login "$@" ;;
+  jira)      cmd_jira "$@" ;;
+  convert)   cmd_convert "$@" ;;
+  share)     cmd_share "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
   pulsar)    cmd_pulsar "$@" ;;
   spec)      cmd_spec "$@" ;;

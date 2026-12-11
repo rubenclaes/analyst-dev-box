@@ -68,3 +68,35 @@ function Get-WindowsTerminalSettingsPaths {
         "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
     ) | Where-Object { Test-Path $_ }
 }
+
+# Built-in Windows shells: only these (or no choice at all) are replaced by Ubuntu as the default.
+$WindowsShellGuids = @(
+    '{61c54bbd-c2c6-5271-96e7-009a87ff44bf}',   # Windows PowerShell
+    '{0caa0dad-35be-5f56-a8ff-afceeeaa6101}',   # Command Prompt
+    '{574e775e-4f2a-5b96-ac1e-a2962a402336}'    # PowerShell 7
+)
+
+# Makes the profile of WSL distribution $Distro the Windows Terminal default, so new tabs and
+# Explorer's "Open in Terminal" open Ubuntu. Returns 'set', 'kept' (already the default, or the
+# user picked another non-Windows profile), 'notfound' (no profile for $Distro yet) or 'manual'.
+function Set-WindowsTerminalDefaultProfile([string]$Path, [string]$Distro) {
+    try { $s = Read-JsonLoose $Path } catch { return 'manual' }
+    $profiles = Get-Prop $s 'profiles'
+    if ($null -eq $profiles -or $profiles -is [array]) { return 'manual' }
+    $want = ($Distro -replace '[^A-Za-z0-9]', '').ToLower()             # "Ubuntu-24.04" -> "ubuntu2404"
+    $list = Get-Prop $profiles 'list'                                   # piping enumerates the profiles
+    if ($null -eq $list) { return 'notfound' }
+    $match = $list | Where-Object {
+        $name = ((Get-Prop $_ 'name') -replace '[^A-Za-z0-9]', '').ToLower()   # "Ubuntu 24.04 LTS" -> "ubuntu2404lts"
+        $name.StartsWith($want) -and -not (Get-Prop $_ 'hidden')
+    } | Select-Object -First 1
+    if (-not $match) { return 'notfound' }
+    $guid = Get-Prop $match 'guid'
+    if (-not $guid) { return 'manual' }
+    $current = Get-Prop $s 'defaultProfile'
+    if ($current -eq $guid) { return 'kept' }
+    if ($current -and $WindowsShellGuids -notcontains $current) { return 'kept' }
+    $s | Add-Member -NotePropertyName defaultProfile -NotePropertyValue $guid -Force
+    Write-JsonWithBackup $Path $s
+    return 'set'
+}

@@ -70,6 +70,26 @@ try {
     # 7. VS Code: empty file.
     Set-Content $vs ''
     Assert ((Set-VSCodeTerminalFont $vs $face) -eq 'set') 'VS Code: empty file handled'
+
+    # 8. Windows Terminal default profile: Ubuntu replaces a built-in Windows shell.
+    $wt4 = Join-Path $tmp 'wt4.json'
+    Set-Content $wt4 @'
+{
+    "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+    "profiles": { "list": [
+        { "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}", "name": "Windows PowerShell" },
+        { "guid": "{aaaaaaaa-0000-0000-0000-000000000001}", "name": "Ubuntu 24.04 LTS", "source": "CanonicalGroupLimited.Ubuntu24.04LTS_79rhkp1fndgsc" }
+    ] }
+}
+'@
+    Assert ((Set-WindowsTerminalDefaultProfile $wt4 'Ubuntu-24.04') -eq 'set') 'WT default: Ubuntu set'
+    Assert ((Get-Content $wt4 -Raw | ConvertFrom-Json).defaultProfile -eq '{aaaaaaaa-0000-0000-0000-000000000001}') 'WT default: guid written'
+    Assert ((Set-WindowsTerminalDefaultProfile $wt4 'Ubuntu-24.04') -eq 'kept') 'WT default: re-run keeps it'
+
+    # 9. A user's own non-Windows default (e.g. another distro) is kept; unknown distro is reported.
+    Set-Content $wt4 '{ "defaultProfile": "{bbbbbbbb-0000-0000-0000-000000000002}", "profiles": { "list": [ { "guid": "{aaaaaaaa-0000-0000-0000-000000000001}", "name": "Ubuntu-24.04" } ] } }'
+    Assert ((Set-WindowsTerminalDefaultProfile $wt4 'Ubuntu-24.04') -eq 'kept') 'WT default: user choice kept'
+    Assert ((Set-WindowsTerminalDefaultProfile $wt4 'Debian') -eq 'notfound') 'WT default: missing distro -> notfound'
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

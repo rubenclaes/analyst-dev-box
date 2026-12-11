@@ -1,9 +1,11 @@
 # dataden: Windows-side setup. Run from Ubuntu with:  dataden windows
 # Installs (per user, no admin needed): VS Code if missing, the VS Code WSL extension,
 # JetBrainsMono Nerd Font (icons in prompt and `ls`) selected in Windows Terminal and the VS Code terminal,
+# Ubuntu as the Windows Terminal default (so Explorer's "Open in Terminal" opens Ubuntu there),
 # and a default %USERPROFILE%\.wslconfig if you have none.
 # Safe to re-run.
 param(
+    [string]$Distro,
     [switch]$SkipVSCode,
     [switch]$SkipFont,
     [switch]$SkipWslConfig
@@ -38,6 +40,18 @@ if (-not $SkipVSCode) {
     if (Test-Path $code) {
         & $code --install-extension ms-vscode-remote.remote-wsl --force | Out-Null
         Ok 'VS Code + WSL extension'
+    }
+}
+
+# --- Windows Terminal ---------------------------------------------------------
+if (-not (Get-WindowsTerminalSettingsPaths) -and -not (Get-Command wt.exe -ErrorAction SilentlyContinue)) {
+    Step 'Windows Terminal'
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        winget install --id Microsoft.WindowsTerminal --exact --silent `
+            --accept-source-agreements --accept-package-agreements | Out-Null
+        Ok 'installed (open it once, then run: dataden windows)'
+    } else {
+        Warn 'winget not available: install Windows Terminal from the Microsoft Store.'
     }
 }
 
@@ -105,4 +119,17 @@ if (-not $SkipFont) {
         $manual | ForEach-Object { Write-Host "    - $_" }
     }
     Write-Host "`n    Close and reopen Windows Terminal and VS Code to see the icons."
+}
+
+# --- Ubuntu as the Windows Terminal default -----------------------------------------------
+if ($Distro) {
+    Step "Windows Terminal: $Distro as the default"
+    foreach ($f in @(Get-WindowsTerminalSettingsPaths)) {
+        switch (Set-WindowsTerminalDefaultProfile $f $Distro) {
+            'set'      { Ok "new tabs, and right-click a folder > Open in Terminal, now open $Distro" }
+            'kept'     { Ok 'kept your default profile' }
+            'notfound' { Warn "no $Distro profile yet: open Windows Terminal once, then run: dataden windows" }
+            default    { Warn "set it by hand: Settings > Startup > Default profile > $Distro" }
+        }
+    }
 }

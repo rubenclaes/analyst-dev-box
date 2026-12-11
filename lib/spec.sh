@@ -42,6 +42,7 @@ spec_check() {
     done < <(find . \( -name node_modules -o -name .git \) -prune -o -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) -print | sort)
     [[ ${#files[@]} -gt 0 ]] || die "No AsyncAPI or OpenAPI files found under $(pwd)"
   fi
+  step "Checking ${#files[@]} spec file(s)"
   for f in "${files[@]}"; do
     [[ -f $f ]] || { fail "$f: file not found"; failed=$((failed + 1)); continue; }
     kind=$(spec_kind "$f")

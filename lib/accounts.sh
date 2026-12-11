@@ -1,0 +1,160 @@
+# shellcheck shell=bash
+# dataden login | jira | convert | share: sign-ins, Jira, documents and getting files to Windows.
+# Each one wraps the official tool (gh, az, acli, MarkItDown); dataden only adds the guidance.
+
+# --- login ------------------------------------------------------------------------
+
+LOGIN_SERVICES=(github azure atlassian pulsar)
+
+login_title() {
+  case $1 in
+    github)    echo "GitHub (also Copilot CLI)" ;;
+    azure)     echo "Azure" ;;
+    atlassian) echo "Jira and Confluence" ;;
+    pulsar)    echo "Pulsar" ;;
+  esac
+}
+
+# login_status SERVICE -> prints who you are, returns 1 when not signed in
+login_status() {
+  case $1 in
+    github)
+      have gh || return 1
+      gh auth status --active 2>&1 | sed -n 's/.*Logged in to \([^ ]*\) account \([^ ]*\).*/\2 on \1/p' | head -n 1 | grep . ;;
+    azure)
+      have az || return 1
+      az account show --query user.name -o tsv 2>/dev/null | grep . ;;
+    atlassian)
+      have acli || return 1
+      acli jira auth status 2>/dev/null | sed -n 's/^[^A-Za-z]*\(Site\|Email\): *//p' | paste -sd ' ' - | grep . ||
+        acli jira auth status >/dev/null 2>&1 ;;
+    pulsar)
+      [[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]] || return 1
+      if [[ -n ${PULSAR_ADMIN_URL:-} ]]; then echo "$PULSAR_ADMIN_URL"; else sed -n "s/^PULSAR_ADMIN_URL=//p" "$PULSAR_CONF" | tr -d "'\""; fi ;;
+  esac
+}
+
+login_run() {
+  case $1 in
+    github)
+      have gh || die "The GitHub CLI is missing. Run: dataden update"
+      gh auth login --git-protocol https   # asks github.com or GitHub Enterprise, then opens the browser
+      gh auth setup-git >/dev/null 2>&1 || true ;;
+    azure)
+      have az || die "The Azure CLI is missing. Run: dataden update"
+      az login || az login --use-device-code ;;
+    atlassian)
+      have acli || die "The Atlassian CLI (acli) is missing. Run: dataden update"
+      acli jira auth login --web
+      acli confluence auth login --web || warn "Confluence sign-in skipped; later: acli confluence auth login --web" ;;
+    pulsar) cmd_pulsar_setup ;;
+  esac
+}
+
+cmd_login() {
+  local svc who missing=() answer
+  if [[ -n ${1:-} ]]; then
+    case $1 in
+      github|gh|copilot) login_run github ;;
+      azure|az) login_run azure ;;
+      atlassian|jira|confluence) login_run atlassian ;;
+      pulsar) login_run pulsar ;;
+      *) die "Usage: dataden login [github | azure | jira | pulsar]" ;;
+    esac
+    return
+  fi
+  step "Sign-ins"
+  for svc in "${LOGIN_SERVICES[@]}"; do
+    if who=$(login_status "$svc"); then
+      ok "$(printf '%-26s' "$(login_title "$svc")") ${C_DIM}${who}${C_OFF}"
+    else
+      warn "$(printf '%-26s' "$(login_title "$svc")") not signed in   ${C_DIM}dataden login $svc${C_OFF}"
+      missing+=("$svc")
+    fi
+  done
+  info "${C_DIM}Claude Code: run claude, then /login. AI chats ask for Atlassian sign-in on first use.${C_OFF}"
+  echo
+  [[ -t 0 && ${#missing[@]} -gt 0 ]] || return 0
+  for svc in "${missing[@]}"; do
+    read -rp "    Sign in to $(login_title "$svc") now? [y/N] " answer
+    if [[ $answer == [yY]* ]]; then login_run "$svc" || warn "$(login_title "$svc"): not signed in. Try again: dataden login $svc"; fi
+  done
+}
+
+# --- jira -----------------------------------------------------------------------------
+
+jira_usage() {
+  cat <<EOF
+dataden jira: your Jira work items, via Atlassian's CLI (acli)
+
+  dataden jira               your open work items, recently updated first
+  dataden jira KEY-123       details of one work item (--web opens it in the browser)
+  dataden jira find TEXT     search all work items for TEXT
+  dataden jira ...           anything else goes to acli jira, e.g. dataden jira workitem create --help
+
+First sign in once: dataden login jira
+EOF
+}
+
+cmd_jira() {
+  case ${1:-} in help|-h|--help) jira_usage; return ;; esac
+  have acli || die "The Atlassian CLI (acli) isn't installed yet. Run: dataden update"
+  acli jira auth status >/dev/null 2>&1 || die "Not signed in to Jira yet. Run: dataden login jira"
+  if [[ $# -eq 0 ]]; then
+    acli jira workitem search --jql 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' --limit 25
+  elif [[ $1 =~ ^[A-Za-z][A-Za-z0-9_]*-[0-9]+$ ]]; then
+    local key=${1^^}
+    shift
+    acli jira workitem view "$key" "$@"
+  elif [[ $1 == find ]]; then
+    shift
+    [[ $# -gt 0 ]] || die "Usage: dataden jira find TEXT"
+    local text=$*
+    acli jira workitem search --jql "text ~ \"${text//\"/\\\"}\" ORDER BY updated DESC" --limit 25
+  else
+    acli jira "$@"
+  fi
+}
+
+# --- convert ------------------------------------------------------------------------
+
+cmd_convert() {
+  [[ $# -gt 0 && $1 != -h && $1 != --help ]] ||
+    { echo "Usage: dataden convert FILE...   Word, Excel, PowerPoint, PDF, HTML, CSV or JSON to Markdown (MarkItDown)"; return 0; }
+  have uvx || die "uv isn't installed yet. Run: dataden update"
+  local f out failed=0
+  for f in "$@"; do
+    if [[ ! -f $f ]]; then fail "$f: file not found"; failed=$((failed + 1)); continue; fi
+    out="${f%.*}.md"
+    [[ $out != "$f" ]] || out="$f.converted.md"
+    [[ ! -e $out ]] || out="${out%.md} (converted).md"
+    if run_quiet --soft "Converting $f" uvx --python 3.12 --from 'markitdown[all]' markitdown "$f" -o "$out" && [[ -s $out ]]; then
+      ok "$f -> $out"
+    else
+      fail "$f: couldn't convert"
+      grep -v '^[[:space:]]*$' "$LAST_OUTPUT" | tail -n 3 | sed 's/^/      /'
+      rm -f "$out"
+      failed=$((failed + 1))
+    fi
+  done
+  ((failed == 0))
+}
+
+# --- share ------------------------------------------------------------------------------
+
+cmd_share() {
+  [[ $# -gt 0 ]] || die "Usage: dataden share FILE...   (copies to your Windows Downloads folder)"
+  local dir f last=""
+  dir=$(windows_folder Downloads)
+  dir=${dir:-$HOME/Downloads}
+  mkdir -p "$dir"
+  for f in "$@"; do
+    [[ -e $f ]] || die "$f: not found"
+    cp -r -- "$f" "$dir/"
+    last="$dir/$(basename -- "$f")"
+    ok "$(basename -- "$f") -> $(display_path "$dir")"
+  done
+  if is_wsl && have explorer.exe; then
+    explorer.exe "/select,$(wslpath -w "$last")" >/dev/null 2>&1 || true   # Explorer returns 1 even when it works
+  fi
+}

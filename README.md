@@ -29,26 +29,68 @@ Questions come first, then it runs by itself (5–10 minutes). Preview with `…
 - **API specs:** AsyncAPI CLI, `vacuum` (OpenAPI), `httpie`
 - **Git:** `gh` (GitHub CLI), `lazygit`, `delta` diffs
 - **Terminal:** zsh with oh-my-posh, `fzf`, `rg`, `fd`, `bat`, `eza`, `tldr`, `btop`, `zellij`, `tmux`
+- **Cloud and development:** Azure CLI (`az`), Node with `pnpm`, Java 21 with Maven, Go, `kubectl`
 - **AI:** Claude Code and GitHub Copilot CLI, with MCP servers for Atlassian (Jira, Confluence) and MarkItDown
-- **VS Code:** AsyncAPI/OpenAPI previews, YAML, Python, SQLite, CSV, Markdown with Mermaid diagrams, GitHub
+- **VS Code:** AsyncAPI/OpenAPI previews, YAML, Python, Java, Go, SQLite, CSV, Markdown with Mermaid diagrams, GitHub
 - **Windows:** Nerd Font, VS Code WSL extension
-
-Optional: `dataden add azure` (Azure CLI) or `dataden add dev` (Node, Java, Go, kubectl).
 
 ## Commands
 
-| Command | What it does |
+| | |
 |---|---|
-| `dataden update` | Update everything (the terminal tells you when). |
-| `dataden doctor` | Check that everything works. |
+| **Data and APIs** | |
 | `dataden spec check` | Validate the AsyncAPI/OpenAPI files in this folder. |
 | `dataden spec diff FILE` | Does this AsyncAPI change break consumers? |
-| `dataden pulsar …` | Browse Pulsar topics and messages, read-only. |
-| `csv file.csv` | Scroll through a CSV. |
-| `open .` | Open this folder in Windows Explorer. |
+| `dataden pulsar topics \| peek \| stats` | Browse Pulsar, read-only. |
+| `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
+| **Work** | |
+| `dataden login` | Sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed. |
+| `dataden jira [KEY-123]` | Your open Jira work items, or one of them. |
+| `dataden share FILE` | Copy to your Windows Downloads and show it in Explorer. |
+| **Keep it running** | |
+| `dataden update` | Update everything (the terminal tells you when). |
+| `dataden doctor` | Check that everything works. |
+| `dataden net` | Check the connections you need: GitHub, Azure, Atlassian, packages. |
+| `dataden certs` | Trust your company's certificates (fixes "certificate not trusted" behind a proxy). |
+| `dataden clean` | Free disk space; `--compact` gives it back to Windows. |
+| `dataden memory [8GB]` | Memory use, and WSL's limit. |
+| `dataden backup` | Your projects and settings, to Documents\dataden-backups. |
+| `dataden report` | A zip for IT or a colleague, on your Desktop. |
+
+Also handy: `csv file.csv` (scroll through a CSV), `open .` (Windows Explorer), `dataden help` (everything).
+
+## In action
+
+**`dataden doctor`**
+
+![dataden doctor](docs/screenshots/doctor.png)
+
+**`dataden spec check`** and **`dataden spec diff`**
+
+![dataden spec check](docs/screenshots/spec-check.png)
+
+![dataden spec diff](docs/screenshots/spec-diff.png)
+
+**`dataden pulsar`**
+
+![dataden pulsar](docs/screenshots/pulsar.png)
+
+**`dataden convert`**
+
+![dataden convert](docs/screenshots/convert.png)
+
+**`dataden net`**
+
+![dataden net](docs/screenshots/net.png)
+
+**`dataden login`** and **`dataden memory`**
+
+![dataden login](docs/screenshots/login.png)
+
+![dataden memory](docs/screenshots/memory.png)
 
 ## Good to know
 
 - Keep projects in `~/…`, not on `C:`: it's much faster.
 - Personal shell settings go in `~/.zshrc.local`; updates never touch it.
-- No internet on the VPN? Uncomment `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`, then `wsl --shutdown`.
+- No internet on the VPN, or "certificate" errors? Run `dataden net`: it says what to fix.

@@ -1,4 +1,5 @@
-# Installed for everyone. `dataden update` installs new entries and upgrades existing ones.
+# Command-line tools. `dataden update` installs new entries and upgrades existing ones.
+# The Azure CLI comes from Microsoft's apt repository instead (see install.sh).
 
 # --- Shell & terminal -------------------------------------------------------
 brew "oh-my-posh"   # prompt
@@ -29,6 +30,15 @@ brew "csvlens"      # scroll through big CSVs in the terminal
 brew "jq"           # JSON on the command line
 brew "yq"           # YAML on the command line
 brew "httpie"       # friendly HTTP client: http GET ...
+
+# --- Development ------------------------------------------------------------
+brew "node"         # JavaScript runtime (npx, npm)
+brew "pnpm"
+brew "openjdk@21"   # Java 21 (JAVA_HOME is set in ~/.zshrc)
+brew "maven"
+brew "go"
+brew "kubectl"      # Kubernetes command line
+brew "shellcheck"   # finds bugs in shell scripts
 
 # --- AI ---------------------------------------------------------------------
 cask "claude-code"  # Claude Code CLI (the VS Code extension is installed separately)

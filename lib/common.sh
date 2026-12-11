@@ -24,8 +24,6 @@ read_list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1
 is_wsl() { grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; }
 
 STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
-PROFILES_FILE="$STATE_DIR/profiles"
-VALID_PROFILES=(azure dev)
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
 
 LOG_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/install.log"
@@ -98,12 +96,6 @@ load_brew() {
   if [[ -x $BREW_BIN ]]; then eval "$("$BREW_BIN" shellenv)"; fi
 }
 
-saved_profiles() {
-  if [[ -f $PROFILES_FILE ]]; then sed -e 's/[ ,]/\n/g' "$PROFILES_FILE" | sed '/^$/d'; fi
-}
-
-has_profile() { saved_profiles | grep -qxF "$1"; }
-
 asyncapi_tracking_off() { grep -q '"analyticsEnabled": *"false"' "${ASYNCAPI_METRICS_CONFIG_PATH:-$HOME/.asyncapi-analytics}" 2>/dev/null; }
 
 # Windows %USERPROFILE% as a Linux path, empty when not on WSL.
@@ -113,3 +105,38 @@ windows_home() {
   p=$(cd /mnt/c 2>/dev/null && cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')
   if [[ -n $p ]]; then wslpath "$p"; fi
 }
+
+# A Windows known folder (Desktop, MyDocuments, Downloads) as a Linux path; empty outside WSL.
+windows_folder() {
+  is_wsl && have powershell.exe || return 0
+  local cmd="[Environment]::GetFolderPath('$1')" p
+  [[ $1 == Downloads ]] && cmd="(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path"
+  p=$(cd /mnt/c 2>/dev/null && powershell.exe -NoProfile -Command "$cmd" 2>/dev/null | tr -d '\r')
+  if [[ -n $p ]]; then wslpath "$p"; fi
+}
+
+# A path as the user knows it: C:\Users\... for Windows folders, ~/... otherwise.
+display_path() {
+  if is_wsl && [[ $1 == /mnt/* ]]; then wslpath -w "$1"; else tilde "$1"; fi
+}
+
+# Copies windows/*.ps1 to %LOCALAPPDATA%\dataden (Windows won't run scripts from \\wsl$) and runs one.
+# run_windows_script NAME.ps1 [ARGS...]
+run_windows_script() {
+  is_wsl || die "This only works inside WSL."
+  have powershell.exe || die "powershell.exe not reachable from WSL (is Windows interop disabled?)."
+  local win dir
+  win=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
+  [[ -n $win ]] || die "Could not find the Windows app data folder."
+  dir="$(wslpath "$win")/dataden"
+  mkdir -p "$dir" && cp "$DATADEN_HOME"/windows/* "$dir/"
+  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$dir/$1")" "${@:2}")
+}
+
+# Company root certificates added by `dataden certs`. When present, tools that bring their own
+# certificate list (Node, Python/uv, Azure CLI, Homebrew's curl) are pointed at Ubuntu's list too.
+CERT_DIR=/usr/local/share/ca-certificates/dataden
+if compgen -G "$CERT_DIR/*.crt" >/dev/null; then
+  export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+  export NODE_EXTRA_CA_CERTS=$SSL_CERT_FILE REQUESTS_CA_BUNDLE=$SSL_CERT_FILE CURL_CA_BUNDLE=$SSL_CERT_FILE
+fi

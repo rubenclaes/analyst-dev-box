@@ -49,6 +49,11 @@ lazygit --version >/dev/null
 btop --version >/dev/null
 zellij --version >/dev/null
 copilot --version >/dev/null
+# Cloud and development tools, as an analyst's shell sees them (JAVA_HOME comes from ~/.zshrc).
+az version >/dev/null
+zsh -i -c 'node --version && pnpm --version && java -version && mvn --version && go version && kubectl version --client' >/dev/null
+# Old profile commands still work: they now just run the normal install.
+./install.sh --profile dev --yes >/dev/null
 /usr/bin/python3 -m venv "$venv_dir/venv"
 "$venv_dir/venv/bin/python" -c 'import csv, json, sqlite3'
 UV_CACHE_DIR="$venv_dir/cache" uv venv --offline --python /usr/bin/python3 "$venv_dir/uv-venv"
@@ -66,6 +71,90 @@ zsh -i -c 'echo "zsh ok: $DATADEN_HOME"; type csv >/dev/null'
 
 # Tab completion for dataden is registered.
 zsh -i -c 'whence -w _dataden && (( $+_comps[dataden] ))'
+
+# --- Work and housekeeping commands (non-Windows parts; tests/windows-settings.Tests.ps1 covers Windows).
+dataden help | grep -q 'convert FILE'
+dataden memroy 2>&1 | grep -q 'Did you mean: dataden memory'
+
+# memory: usage, and the WSL limit written into .wslconfig without touching anything else (CRLF kept).
+dataden memory | grep -q 'Ubuntu uses'
+conf=$(mktemp)
+printf '[wsl2]\r\n# memory=8GB\r\nprocessors=4\r\n\r\n[experimental]\r\nautoMemoryReclaim=gradual\r\n' >"$conf"
+DATADEN_WSLCONFIG=$conf dataden memory 6gb >/dev/null
+grep -q $'^memory=6GB\r$' "$conf" && grep -q $'^processors=4\r$' "$conf" && grep -q $'^autoMemoryReclaim=gradual\r$' "$conf"
+DATADEN_WSLCONFIG=$conf dataden memory | grep -q 'WSL limit: 6GB'
+DATADEN_WSLCONFIG=$conf dataden memory default >/dev/null
+grep -q $'^# memory=6GB\r$' "$conf"
+printf '[experimental]\nx=1\n' >"$conf"
+DATADEN_WSLCONFIG=$conf dataden memory 8GB >/dev/null
+grep -A1 '^\[wsl2\]' "$conf" | grep -q '^memory=8GB$' && grep -q '^x=1$' "$conf"
+rm -f "$conf"
+
+# clean frees space and says how much.
+dataden clean | grep -q 'Freed'
+
+# backup: projects and settings in, caches and secrets out.
+mkdir -p ~/projects/demo/node_modules/pkg ~/.ssh
+echo 'region,amount' >~/projects/demo/data.csv
+touch ~/projects/demo/node_modules/pkg/index.js ~/.ssh/id_test
+dataden backup | grep -q 'Saved'
+backup=$(ls ~/dataden-backups/dataden-backup-*.tar.gz)
+tar -tzf "$backup" >/tmp/backup.list
+grep -q '^./projects/demo/data.csv$' /tmp/backup.list
+if grep -qE 'node_modules|\.ssh|\.cache/|pulsar.env' /tmp/backup.list; then echo 'backup holds caches or secrets'; exit 1; fi
+
+# share copies to Downloads; report zips the checks.
+dataden share ~/projects/demo/data.csv >/dev/null && [[ -f ~/Downloads/data.csv ]]
+(cd /tmp && dataden report >/dev/null)
+unzip -l /tmp/dataden-report-*.zip | grep -q doctor.txt
+unzip -l /tmp/dataden-report-*.zip | grep -q network.txt
+
+# net: every check runs (in parallel) and GitHub answers.
+dataden net >/tmp/net.log || true
+grep -q '✓ GitHub ' /tmp/net.log
+
+# convert: HTML and Excel to Markdown with MarkItDown.
+printf '<h1>Quarterly report</h1><p>Revenue grew.</p>' >/tmp/report.html
+dataden convert /tmp/report.html >/dev/null && grep -q '# Quarterly report' /tmp/report.md
+uv run -q --no-project --with openpyxl python -c '
+import openpyxl; wb = openpyxl.Workbook(); ws = wb.active
+ws.append(["region", "amount"]); ws.append(["north", 17]); wb.save("/tmp/sales.xlsx")'
+dataden convert /tmp/sales.xlsx >/dev/null && grep -q 'north' /tmp/sales.md
+
+# login shows every service; jira explains how to sign in.
+dataden login </dev/null | grep -q 'GitHub (also Copilot CLI)'
+acli --version >/dev/null
+if dataden jira >/tmp/jira.log 2>&1; then echo 'jira worked without sign-in?'; exit 1; fi
+grep -q 'dataden login jira' /tmp/jira.log
+
+# certs: a company CA (like a TLS-inspecting proxy) becomes trusted by curl, Node, Python and Java.
+ca=$(mktemp -d)
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$ca/ca.key" -out "$ca/ca.pem" -days 2 -subj '/CN=Contoso Test Root CA' \
+  -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$ca/site.key" -out "$ca/site.csr" -subj '/CN=localhost' 2>/dev/null
+printf 'subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n' >"$ca/ext"
+openssl x509 -req -in "$ca/site.csr" -CA "$ca/ca.pem" -CAkey "$ca/ca.key" -CAcreateserial -out "$ca/site.pem" -days 2 -extfile "$ca/ext" 2>/dev/null
+openssl s_server -quiet -accept 8443 -cert "$ca/site.pem" -key "$ca/site.key" -www >/dev/null 2>&1 &
+tls_server=$!
+sleep 1
+if curl -fsS https://localhost:8443 >/dev/null 2>&1; then echo 'untrusted certificate accepted'; exit 1; fi
+dataden certs --from "$ca/site.pem" 2>&1 | grep -q 'not a certificate authority'
+dataden certs --from "$ca/ca.pem" | grep -q 'Trusted: Contoso Test Root CA'
+curl -fsS https://localhost:8443 >/dev/null
+zsh -i -c 'node -e "fetch(\"https://localhost:8443\").then(r => process.exit(r.ok ? 0 : 1), e => { console.error(e); process.exit(1) })"'
+zsh -i -c 'uv run -q --no-project --python 3.12 python -c "import urllib.request; urllib.request.urlopen(\"https://localhost:8443\")"'
+/home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit | grep -q '^dataden-'
+dataden certs --list | grep -q 'Contoso Test Root CA'
+dataden certs --from "$ca/ca.pem" | grep -q 'Nothing new'
+./install.sh --yes >/dev/null   # an update keeps the certificate (and re-adds it to Java)
+/home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit | grep -q '^dataden-'
+dataden certs --remove >/dev/null
+if curl -fsS https://localhost:8443 >/dev/null 2>&1; then echo 'certificate still trusted after --remove'; exit 1; fi
+if /home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit | grep -q '^dataden-'; then
+  echo 'certificate still in Java after --remove'; exit 1
+fi
+kill "$tls_server"
+rm -rf "$ca"
 
 # Uninstall restores a clean state, keeping MCP servers that aren't dataden's.
 jq '.mcpServers.mine = {"type": "http", "url": "https://example.invalid/mcp"}' ~/.copilot/mcp-config.json >/tmp/mcp.json &&

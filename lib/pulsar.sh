@@ -204,18 +204,22 @@ cmd_pulsar_stats() {
   body=$(mktemp)
   status=$(pulsar_curl "$path/$endpoint" "$body")
   [[ $status == 200 ]] || pulsar_fail "$status" "topic $topic" "$body"
-  jq -r --arg parts "$parts" '
+  local indent=''
+  if [[ -t 1 ]]; then step "Stats for $topic"; indent='    '; fi
+  jq -r --arg parts "$parts" --arg indent "$indent" '
     def human: if . >= 1073741824 then "\(. / 1073741824 * 10 | floor / 10) GB"
                elif . >= 1048576 then "\(. / 1048576 * 10 | floor / 10) MB"
                elif . >= 1024 then "\(. / 1024 * 10 | floor / 10) KB" else "\(.) B" end;
-    "Messages published: \(.msgInCounter // 0)",
-    "Storage:            \((.storageSize // 0) | human)",
-    (if $parts != "0" then "Partitions:         \($parts)" else empty end),
-    "Subscriptions:      \(.subscriptions | length)",
-    (.subscriptions // {} | to_entries[] |
-      "  - \(.key): backlog \(.value.msgBacklog // 0), \(.value.type // "?"), \(.value.consumers // [] | length) consumer(s)")
+    ( "Messages published: \(.msgInCounter // 0)",
+      "Storage:            \((.storageSize // 0) | human)",
+      (if $parts != "0" then "Partitions:         \($parts)" else empty end),
+      "Subscriptions:      \(.subscriptions | length)",
+      (.subscriptions // {} | to_entries[] |
+        "  - \(.key): backlog \(.value.msgBacklog // 0), \(.value.type // "?"), \(.value.consumers // [] | length) consumer(s)")
+    ) | $indent + .
   ' "$body"
   rm -f "$body"
+  if [[ -t 1 ]]; then echo; fi
 }
 
 cmd_pulsar() {
