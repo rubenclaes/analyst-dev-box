@@ -36,28 +36,25 @@ Questions come first, then it runs by itself (5–10 minutes). Preview with `…
 
 ## Commands
 
-| | |
+| Command | What it does |
 |---|---|
-| **Data and APIs** | |
 | `dataden spec check` | Validate the AsyncAPI/OpenAPI files in this folder. |
 | `dataden spec diff FILE` | Does this AsyncAPI change break consumers? |
-| `dataden pulsar topics \| peek \| stats` | Browse Pulsar, read-only. |
+| `dataden pulsar topics\|peek\|stats` | Browse Pulsar, read-only. |
 | `dataden convert FILE` | Word, Excel, PowerPoint or PDF to Markdown. |
-| **Work** | |
-| `dataden login` | Sign-in status for GitHub, Azure, Jira and Pulsar; sign in where needed. |
+| `dataden login` | Sign in to GitHub, Azure, Jira and Pulsar. |
 | `dataden jira [KEY-123]` | Your open Jira work items, or one of them. |
-| `dataden share FILE` | Copy to your Windows Downloads and show it in Explorer. |
-| **Keep it running** | |
-| `dataden update` | Update everything (the terminal tells you when). |
+| `dataden share FILE` | Copy a file to your Windows Downloads. |
+| `dataden update` | Update everything. |
 | `dataden doctor` | Check that everything works. |
-| `dataden net` | Check the connections you need: GitHub, Azure, Atlassian, packages. |
-| `dataden certs` | Trust your company's certificates (fixes "certificate not trusted" behind a proxy). |
-| `dataden clean` | Free disk space; `--compact` gives it back to Windows. |
+| `dataden net` | Check your connections; says what to fix. |
+| `dataden certs` | Trust your company's certificates (behind a proxy). |
+| `dataden clean` | Free disk space (`--compact` gives it back to Windows). |
 | `dataden memory [8GB]` | Memory use, and WSL's limit. |
-| `dataden backup` | Your projects and settings, to Documents\dataden-backups. |
-| `dataden report` | A zip for IT or a colleague, on your Desktop. |
+| `dataden backup` | Back up your projects and settings to Documents. |
+| `dataden report` | A zip for IT, on your Desktop. |
 
-Also handy: `csv file.csv` (scroll through a CSV), `open .` (Windows Explorer), `dataden help` (everything).
+Run `dataden help` for everything.
 
 ## In action
 
@@ -65,9 +62,11 @@ Also handy: `csv file.csv` (scroll through a CSV), `open .` (Windows Explorer), 
 
 ![dataden doctor](docs/screenshots/doctor.png)
 
-**`dataden spec check`** and **`dataden spec diff`**
+**`dataden spec check`**
 
 ![dataden spec check](docs/screenshots/spec-check.png)
+
+**`dataden spec diff`**
 
 ![dataden spec diff](docs/screenshots/spec-diff.png)
 
@@ -83,14 +82,16 @@ Also handy: `csv file.csv` (scroll through a CSV), `open .` (Windows Explorer), 
 
 ![dataden net](docs/screenshots/net.png)
 
-**`dataden login`** and **`dataden memory`**
+**`dataden login`**
 
 ![dataden login](docs/screenshots/login.png)
+
+**`dataden memory`**
 
 ![dataden memory](docs/screenshots/memory.png)
 
 ## Good to know
 
 - Keep projects in `~/…`, not on `C:`: it's much faster.
-- Personal shell settings go in `~/.zshrc.local`; updates never touch it.
-- No internet on the VPN, or "certificate" errors? Run `dataden net`: it says what to fix.
+- Your own shell settings go in `~/.zshrc.local`; updates never touch it.
+- Something not working? `dataden doctor`, then `dataden net`.
