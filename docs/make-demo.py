@@ -1,4 +1,5 @@
-"""Record docs/demo-session.sh in a real pseudo-terminal and render it as docs/demo.gif.
+"""Record docs/demo-session.sh in a real pseudo-terminal and render it as docs/screenshot.png
+(the final screen, trimmed) or, with --out NAME.gif, as an animation.
 
     uv run --with pyte --with pillow docs/make-demo.py
 
@@ -108,7 +109,7 @@ def render(screen, font, bold, cw, ch, pad, top):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--font", default="/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf")
-    ap.add_argument("--out", default=str(Path(__file__).with_name("demo.gif")))
+    ap.add_argument("--out", default=str(Path(__file__).with_name("screenshot.png")))
     args = ap.parse_args()
 
     session = Path(__file__).with_name("demo-session.sh")
@@ -148,6 +149,13 @@ def main():
     if leaks:
         raise SystemExit(f"Refusing to write the GIF, it would show: {leaks[0].strip()!r}")
 
+    if args.out.endswith(".png"):
+        # The final screen, without the empty rows below the last line of output.
+        used = max((y for y in range(ROWS) if any(c.data.strip() for c in screen.buffer[y].values())), default=ROWS - 1)
+        last = frames[-1]
+        last.crop((0, 0, last.width, min(last.height, top + (used + 1) * ch + pad))).save(args.out, optimize=True)
+        print(f"{args.out}: {Path(args.out).stat().st_size / 1024:.0f} KB")
+        return
     pal = [f.convert("P", palette=Image.Palette.ADAPTIVE, colors=64) for f in frames]
     pal[0].save(args.out, save_all=True, append_images=pal[1:], duration=durations, loop=0, optimize=True)
     print(f"{args.out}: {len(frames)} frames, {sum(durations) / 1000:.1f}s, {Path(args.out).stat().st_size / 1024:.0f} KB")

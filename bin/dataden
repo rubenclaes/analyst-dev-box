@@ -77,6 +77,8 @@ cmd_doctor() {
   check "Claude Code"                        'have claude'
   check "oh-my-posh prompt"                  'have oh-my-posh'
   check "Python and uv"                      'have uv && /usr/bin/python3 -c "import venv, ensurepip, sqlite3"'
+  suggest "AsyncAPI usage tracking off"      'asyncapi_tracking_off' 'run: dataden update'
+  suggest "MCP servers for AI agents"        'jq -e ".mcpServers | length > 0" "${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"' 'run: dataden update'
   check "~/.zshrc managed by dataden"         '[[ $(readlink -f ~/.zshrc) == "$DATADEN_HOME/dotfiles/zshrc" ]]'
   has_profile azure && check "Azure CLI"     'have az'
   has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'

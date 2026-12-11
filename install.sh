@@ -83,7 +83,7 @@ declare -A STAGE_TITLE=(
   [step_apt]="Ubuntu packages and updates"
   [step_azure]="Azure CLI"
   [step_brew]="Command-line tools (Homebrew)"
-  [step_dotfiles]="Shell, git and Pulsar settings"
+  [step_dotfiles]="Shell, git, Pulsar and MCP settings"
   [step_ohmyzsh]="zsh and prompt"
   [step_windows]="Windows side: font and VS Code WSL extension"
   [step_vscode]="VS Code extensions"
@@ -150,6 +150,7 @@ interview() {
     - AsyncAPI and OpenAPI tools: dataden spec check / diff, VS Code previews
     - A read-only Pulsar browser: dataden pulsar topics / peek / stats
     - Python, uv and VS Code support for Python and SQLite
+    - AI: Claude Code, with MCP servers for Atlassian and MarkItDown (also for Copilot)
     - A friendly terminal: zsh, a clean prompt, fuzzy history search (Ctrl-R)
     - VS Code extensions for specs, Markdown and Git$([[ $NO_WINDOWS -eq 0 ]] && printf '\n    - On Windows: the terminal font and the VS Code WSL extension')
 
@@ -243,6 +244,15 @@ step_brew() {
   brew_bundle "$DATADEN_HOME/packages/Brewfile.base"
   if has_profile dev; then brew_bundle "$DATADEN_HOME/packages/Brewfile.dev"; fi
   run_quiet --soft "Tidying up old versions" brew cleanup || true
+
+  # The AsyncAPI CLI sends anonymous usage data by default. CI=true keeps the opt-out itself from reporting.
+  if have asyncapi && ! asyncapi_tracking_off; then
+    if run_quiet --soft "Turning off AsyncAPI usage tracking" env CI=true asyncapi config analytics --disable && asyncapi_tracking_off; then
+      ok "AsyncAPI usage tracking turned off"
+    else
+      warn "Could not turn off AsyncAPI usage tracking. Run: CI=true asyncapi config analytics --disable"
+    fi
+  fi
 }
 
 # Install/upgrade one Brewfile and report only what changed.
@@ -332,6 +342,57 @@ step_dotfiles() {
   # Optional: when logged in to GitHub, git uses that login for your own repos.
   if gh auth status >/dev/null 2>&1; then
     gh auth setup-git >/dev/null 2>&1 && ok "git uses your GitHub login (gh)"
+  fi
+
+  setup_mcp
+}
+
+# MCP servers for AI agents in WSL (Copilot in VS Code, Copilot CLI and Claude Code), from
+# vscode/mcp-config.json. Each server is added once: remove one and later updates leave it out.
+setup_mcp() {
+  local defaults="$DATADEN_HOME/vscode/mcp-config.json" config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"
+  local seen="$STATE_DIR/mcp-servers-added" name new=() server=()
+  # uvx downloads a server's packages on first start, which can outlast an AI client's start-up
+  # timeout. Fetch them now (quick when they're already cached).
+  while IFS=$'\t' read -r -a server; do
+    run_quiet --soft "Preparing the ${server[0]} MCP server" "${server[@]:1}" --help ||
+      warn "Could not prepare the ${server[0]} MCP server; it downloads on first use instead"
+  done < <(jq -r '.mcpServers | to_entries[] | select(.value.command // "" | endswith("/uvx"))
+                  | [.key, .value.command] + .value.args | @tsv' "$defaults")
+
+  touch "$seen"
+  while IFS= read -r name; do
+    grep -qxF "$name" "$seen" || new+=("$name")
+  done < <(jq -r '.mcpServers | keys[]' "$defaults")
+
+  if ((${#new[@]})); then
+    local names merged
+    names=$(printf '%s\n' "${new[@]}" | jq -R . | jq -s .)
+    mkdir -p "$(dirname "$config")"
+    if [[ ! -s $config ]]; then
+      jq --argjson names "$names" '{mcpServers: (.mcpServers | with_entries(select(.key | IN($names[]))))}' "$defaults" >"$config"
+    elif jq -e . "$config" >/dev/null 2>&1; then
+      # Your own entries win; only servers that are new to you get added.
+      merged=$(jq -s --argjson names "$names" \
+        '.[1] + {mcpServers: ((.[0].mcpServers | with_entries(select(.key | IN($names[])))) + (.[1].mcpServers // {}))}' \
+        "$defaults" "$config")
+      printf '%s\n' "$merged" >"$config"
+    else
+      warn "Left $(tilde "$config") alone (not plain JSON). Servers to add are in vscode/mcp-config.json"
+      return 0
+    fi
+    if have claude; then
+      for name in "${new[@]}"; do
+        claude mcp get "$name" >/dev/null 2>&1 ||
+          run_quiet --soft "Adding $name to Claude Code" claude mcp add-json --scope user "$name" \
+            "$(jq -c --arg n "$name" '.mcpServers[$n] | del(.tools)' "$defaults")" ||
+          warn "Could not add $name to Claude Code"
+      done
+    fi
+    printf '%s\n' "${new[@]}" >>"$seen"
+    ok "MCP servers added: ${new[*]} (Copilot and Claude Code; Atlassian asks you to sign in on first use)"
+  else
+    ok "MCP servers set up ($(jq -r '.mcpServers | keys | join(", ")' "$defaults"))"
   fi
 }
 

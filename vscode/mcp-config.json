@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "atlassian": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/v1/mcp",
+      "tools": ["*"]
+    },
+    "markitdown": {
+      "type": "stdio",
+      "command": "/home/linuxbrew/.linuxbrew/bin/uvx",
+      "args": ["--python", "3.12", "markitdown-mcp"],
+      "tools": ["*"]
+    }
+  }
+}

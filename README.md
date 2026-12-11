@@ -2,63 +2,51 @@
 
 [![ci](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml)
 
-A cozy den for your data. One command sets up Ubuntu on WSL with VS Code, AsyncAPI/OpenAPI tools
-and a read-only Pulsar browser. Another keeps it all up to date.
+A cozy den for your data: one command turns Ubuntu on WSL into a ready-to-use analyst setup.
 
-![dataden demo](docs/demo.gif)
+![dataden: welcome screen, spec check and spec diff](docs/screenshot.png)
 
 ## Install
 
-**1. In PowerShell:**
+**In PowerShell**, then restart if asked and open **Ubuntu** from the Start menu:
 
 ```powershell
 wsl --install -d Ubuntu-24.04
 winget install --id Microsoft.VisualStudioCode --exact --scope user
 ```
 
-Restart if asked. Then open **Ubuntu** from the Start menu and pick a username and password.
-
-**2. In Ubuntu:**
+**In Ubuntu:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
 ```
 
-It checks your system, asks a few questions up front (your name and email, optionally your Pulsar
-connection), then sets everything up by itself, including the Windows side. When it's done, open a
-new Ubuntu terminal.
+It asks a few questions first, then runs by itself (5–10 minutes). To preview without changing
+anything, end the command with `bash -s -- --dry-run`.
 
-Want to see what it would do first? Add `-s -- --dry-run` after `bash`: nothing gets changed.
+## What you get
+
+- **Terminal:** zsh with a clean prompt, fuzzy history (Ctrl-R), `rg`, `fd`, `bat`, `eza`, `jq`, `yq`, `httpie`, `csvlens`, `tldr`
+- **API specs:** AsyncAPI and vacuum CLIs (usage tracking off), previews in VS Code
+- **Python:** Python 3 and `uv`
+- **VS Code in WSL:** extensions for specs, YAML, Markdown, Python, SQLite, CSV and Git
+- **AI:** Claude Code, plus MCP servers for Atlassian (Jira, Confluence) and MarkItDown (PDF/Office to Markdown)
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `dataden update` | Get the latest tools and updates. The terminal tells you when there's something new. |
+| `dataden update` | Update everything. The terminal tells you when there's something new. |
 | `dataden doctor` | Check that everything works. |
-| `dataden pulsar topics TENANT/NAMESPACE` | List the topics in a namespace. |
-| `dataden pulsar peek TOPIC [N]` | Show the first N messages of a topic (`--latest` for the newest). Read-only. |
-| `dataden pulsar stats TOPIC` | Message count, size and backlog per subscription. |
-| `dataden spec check` | Validate every AsyncAPI and OpenAPI file in this folder. |
-| `dataden spec diff FILE` | What changed in an AsyncAPI spec compared with main, and whether it breaks consumers. |
-| `csv file.csv` | Scroll through a CSV file. |
-| `tldr COMMAND` | Practical examples for any command. |
-| `uv venv` | Create an isolated Python environment in the current folder. |
-| `open .` | Open the current folder in Windows Explorer. |
+| `dataden spec check` | Validate every AsyncAPI/OpenAPI file in this folder. |
+| `dataden spec diff FILE` | Compare an AsyncAPI spec with main: does it break consumers? |
+| `dataden pulsar …` | Browse Pulsar topics and messages, read-only (`dataden pulsar help`). |
+| `csv file.csv` | Scroll through a CSV. |
+| `open .` | Open this folder in Windows Explorer. |
 
 ## Good to know
 
-- **Where to keep files:** in Ubuntu (`~/…`), not on `C:`. It's much faster. In Explorer, Ubuntu is at `\\wsl$\Ubuntu-24.04\home\<you>`.
-- **Specs in VS Code:** open an AsyncAPI or OpenAPI file and use the preview button at the top right.
-- **Python and data:** Python and `uv` are included, with VS Code Python/Pylance and SQLite support.
-  Run `uv venv` in a project to create a `.venv`; use `uv pip install --python .venv/bin/python PACKAGE`
-  to install packages there instead of into system Python.
-- **VS Code defaults:** the WSL settings disable the minimap, enable font ligatures and show whitespace
-  changes in diffs. Existing settings win; files containing comments are left untouched. Autosave and
-  format-on-save are not changed.
-- **Your own shell settings** go in `~/.zshrc.local`. Updates never touch that file.
-- **Welcome screen:** the first terminal of the day shows the logo, a greeting and a tip. In
-  `~/.zshrc.local`, set `DATADEN_LOGO=always`, `static` (no animation) or `never`. Any key skips the animation.
-- **Something not working?** Run `dataden doctor`, then `dataden update`.
-- **No internet in Ubuntu while on VPN?** In `%USERPROFILE%\.wslconfig`, remove the `#` before `networkingMode=mirrored`, then run `wsl --shutdown` in PowerShell.
-- **Extras:** `dataden add azure` (Azure CLI) or `dataden add dev` (Node, Java, Go). Undo everything with `dataden uninstall`.
+- Keep projects in Ubuntu (`~/…`), not on `C:`: it's much faster.
+- Your own shell settings go in `~/.zshrc.local`; updates never touch it. Set `DATADEN_LOGO=never`, `static` or `always` there to change the welcome screen.
+- No internet on a VPN? In `%USERPROFILE%\.wslconfig`, uncomment `networkingMode=mirrored`, then run `wsl --shutdown`.
+- Extras: `dataden add azure` or `dataden add dev`. Remove everything with `dataden uninstall`.

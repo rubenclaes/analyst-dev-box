@@ -19,6 +19,20 @@ if grep -qF $'\e[?25l' /tmp/rerun.log; then echo 'spinner drawn into a pipe'; ex
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 export PATH="$HOME/.local/bin:$PATH"
 dataden doctor
+# AsyncAPI tracking is off and the MCP servers are configured for Copilot and Claude Code.
+grep -q '"analyticsEnabled":"false"' ~/.asyncapi-analytics
+jq -e '.mcpServers.atlassian.url and .mcpServers.markitdown.command' ~/.copilot/mcp-config.json
+[[ $(claude mcp get markitdown) == *Connected* ]]
+# A removed server stays removed on the next update.
+jq 'del(.mcpServers.atlassian)' ~/.copilot/mcp-config.json >/tmp/mcp.json && mv /tmp/mcp.json ~/.copilot/mcp-config.json
+./install.sh --yes >/dev/null
+if jq -e '.mcpServers.atlassian' ~/.copilot/mcp-config.json; then echo 'removed MCP server came back'; exit 1; fi
+# MarkItDown answers over MCP (stdio), started exactly as configured.
+mapfile -t markitdown < <(jq -r '.mcpServers.markitdown | [.command] + .args | .[]' ~/dataden/vscode/mcp-config.json)
+mcp_out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' \
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' |
+  { cat; sleep 20; } | timeout 90 "${markitdown[@]}" 2>/dev/null || true)
+grep -q convert_to_markdown <<<"$mcp_out"
 # The logo never prints when output isn't a terminal (scripts, CI, pipes).
 [[ -z $(dataden logo) ]]
 [[ -z $(dataden welcome) ]]

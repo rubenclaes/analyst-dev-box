@@ -104,6 +104,8 @@ saved_profiles() {
 
 has_profile() { saved_profiles | grep -qxF "$1"; }
 
+asyncapi_tracking_off() { grep -q '"analyticsEnabled": *"false"' "${ASYNCAPI_METRICS_CONFIG_PATH:-$HOME/.asyncapi-analytics}" 2>/dev/null; }
+
 # Windows %USERPROFILE% as a Linux path, empty when not on WSL.
 windows_home() {
   is_wsl && have cmd.exe || return 0
