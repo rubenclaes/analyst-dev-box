@@ -1,9 +1,0 @@
-# Optional developer profile: ./install.sh --profile dev  (or: dataden add dev)
-
-brew "node"
-brew "pnpm"
-brew "openjdk@21"
-brew "maven"
-brew "go"
-brew "kubectl"
-brew "shellcheck"
