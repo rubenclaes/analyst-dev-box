@@ -22,6 +22,8 @@ tilde() { printf '%s' "${1/#"$HOME"/\~}"; }   # /home/you/x -> ~/x for messages
 read_list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1"; }
 
 is_wsl() { grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; }
+# On WSL, links (sign-ins and such) open in the Windows browser.
+if [[ -z ${BROWSER:-} ]] && is_wsl && command -v wslview >/dev/null 2>&1; then export BROWSER=wslview; fi
 
 STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dataden"
 BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew

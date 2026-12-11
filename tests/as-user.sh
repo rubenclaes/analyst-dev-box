@@ -131,6 +131,7 @@ dataden convert /tmp/sales.xlsx >/dev/null && grep -q 'north' /tmp/sales.md
 # login shows every service; jira explains how to sign in.
 says 'GitHub (also Copilot CLI)' dataden login </dev/null
 acli --version >/dev/null
+have_xdg_open=$(command -v xdg-open) && [[ -n $have_xdg_open ]]   # acli's browser sign-in needs it
 if dataden jira >/tmp/jira.log 2>&1; then echo 'jira worked without sign-in?'; exit 1; fi
 grep -q 'dataden login jira' /tmp/jira.log
 

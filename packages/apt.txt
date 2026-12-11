@@ -16,4 +16,5 @@ sqlite3           # SQLite command line, also used by the VS Code SQLite extensi
 unzip
 zip
 zsh
+xdg-utils         # xdg-open: how CLIs such as acli open a browser (handed to wslview on WSL)
 wslu              # wslview: lets `gh auth login`, `az login` etc. open your Windows browser

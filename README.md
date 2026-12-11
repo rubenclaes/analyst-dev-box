@@ -8,31 +8,28 @@ A cozy den for your data: one command turns Ubuntu on WSL into a ready-to-use se
 
 ## Install
 
-**In PowerShell** (restart if asked, then open **Ubuntu** from the Start menu):
+In **PowerShell** (skip if you already have Ubuntu on WSL):
 
 ```powershell
 wsl --install -d Ubuntu-24.04
 winget install --id Microsoft.VisualStudioCode --exact --scope user
 ```
 
-**In Ubuntu:**
+In **Ubuntu** (takes about 10 minutes; add `-s -- --dry-run` after `bash` to preview):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
 ```
 
-Questions come first, then it runs by itself (5–10 minutes). Preview with `… | bash -s -- --dry-run`.
-
 ## What's installed
 
-- **Data:** `duckdb` (SQL on CSV/Parquet), `sqlite3`, `csvlens`, `jq`, `yq`, Python 3 with `uv`
-- **API specs:** AsyncAPI CLI, `vacuum` (OpenAPI), `httpie`
-- **Git:** `gh` (GitHub CLI), `lazygit`, `delta` diffs
-- **Terminal:** zsh with oh-my-posh, `fzf`, `rg`, `fd`, `bat`, `eza`, `tldr`, `btop`, `zellij`, `tmux`
-- **Cloud and development:** Azure CLI (`az`), Node with `pnpm`, Java 21 with Maven, Go, `kubectl`
-- **AI:** Claude Code and GitHub Copilot CLI, with MCP servers for Atlassian (Jira, Confluence) and MarkItDown
-- **VS Code:** AsyncAPI/OpenAPI previews, YAML, Python, Java, Go, SQLite, CSV, Markdown with Mermaid diagrams, GitHub
-- **Windows:** Nerd Font, VS Code WSL extension
+- **Data:** DuckDB, SQLite, Python with uv, `csvlens`, `jq`, `yq`
+- **APIs:** AsyncAPI CLI, vacuum (OpenAPI), HTTPie
+- **Git:** GitHub CLI, lazygit, delta
+- **Terminal:** zsh, oh-my-posh, fzf, ripgrep, fd, bat, eza, tldr, btop, zellij, tmux
+- **Cloud and dev:** Azure CLI, Atlassian CLI, Node, Java 21, Go, kubectl
+- **AI:** Claude Code, Copilot CLI, MCP servers for Atlassian and MarkItDown
+- **VS Code:** previews for specs, Markdown and Mermaid; Python, Java, Go, SQLite, CSV, GitHub
 
 ## Commands
 
@@ -53,8 +50,6 @@ Questions come first, then it runs by itself (5–10 minutes). Preview with `…
 | `dataden memory [8GB]` | Memory use, and WSL's limit. |
 | `dataden backup` | Back up your projects and settings to Documents. |
 | `dataden report` | A zip for IT, on your Desktop. |
-
-Run `dataden help` for everything.
 
 ## In action
 

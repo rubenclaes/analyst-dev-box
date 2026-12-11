@@ -34,6 +34,29 @@ login_status() {
   esac
 }
 
+# Sign in to Jira and Confluence with an Atlassian API token: works when the browser sign-in can't.
+atlassian_token_login() {
+  local url=https://id.atlassian.com/manage-profile/security/api-tokens site email token
+  info "1. Create an API token (opening $url)"
+  { have wslview && wslview "$url"; } >/dev/null 2>&1 || { have xdg-open && xdg-open "$url"; } >/dev/null 2>&1 || true
+  info "   Click \"Create API token\", give it a name, and copy it."
+  read -rp "    2. Your Atlassian site (e.g. yourcompany.atlassian.net): " site
+  site=${site#*://}
+  site=${site%%/*}
+  if [[ $site != *.atlassian.net ]]; then
+    fail "acli works with Atlassian Cloud (*.atlassian.net) only. A self-hosted Jira ($site) isn't supported."
+    return 1
+  fi
+  read -rp "    3. Your work email: " email
+  read -rsp "    4. Paste the API token (hidden): " token
+  echo
+  printf '%s' "$token" | acli jira auth login --site "$site" --email "$email" --token ||
+    { fail "Jira didn't accept that. Check the site, email and token, then: dataden login jira --token"; return 1; }
+  printf '%s' "$token" | acli confluence auth login --site "$site" --email "$email" --token >/dev/null 2>&1 ||
+    warn "Confluence: not signed in (Jira works)"
+  ok "Signed in to $site"
+}
+
 login_run() {
   case $1 in
     github)
@@ -45,8 +68,13 @@ login_run() {
       az login || az login --use-device-code ;;
     atlassian)
       have acli || die "The Atlassian CLI (acli) is missing. Run: dataden update"
-      acli jira auth login --web
-      acli confluence auth login --web || warn "Confluence sign-in skipped; later: acli confluence auth login --web" ;;
+      [[ ${2:-} == --token ]] || have xdg-open || warn "xdg-open is missing, so no browser can open. Run: dataden update"
+      if [[ ${2:-} != --token ]] && acli jira auth login --web; then
+        acli confluence auth login --web || warn "Confluence: not signed in (Jira works). Later: dataden login jira --token"
+      else
+        [[ ${2:-} == --token ]] || warn "Browser sign-in didn't work. Let's use an API token instead."
+        atlassian_token_login
+      fi ;;
     pulsar) cmd_pulsar_setup ;;
   esac
 }
@@ -57,9 +85,9 @@ cmd_login() {
     case $1 in
       github|gh|copilot) login_run github ;;
       azure|az) login_run azure ;;
-      atlassian|jira|confluence) login_run atlassian ;;
+      atlassian|jira|confluence) login_run atlassian "${2:-}" ;;
       pulsar) login_run pulsar ;;
-      *) die "Usage: dataden login [github | azure | jira | pulsar]" ;;
+      *) die "Usage: dataden login [github | azure | jira [--token] | pulsar]" ;;
     esac
     return
   fi
