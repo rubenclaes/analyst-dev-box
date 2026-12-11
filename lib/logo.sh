@@ -43,6 +43,9 @@ LOGO_TIPS=(
   'code .|open this folder in VS Code'
   'lt|show this folder as a tree'
   'tldr tar|practical examples for any command'
+  'btop|see what is using CPU, memory, disk and network'
+  'zellij|split the terminal into panes and tabs (keys shown at the bottom)'
+  'copilot|ask GitHub Copilot to explain, fix or build something here'
 )
 
 _logo_skip=0

@@ -9,7 +9,8 @@ brew "ripgrep"      # fast text search: rg
 brew "fd"           # fast file find
 brew "tree"
 brew "tmux"
-brew "htop"         # see what's using CPU and memory
+brew "zellij"       # friendlier tmux: split panes and tabs, with the keys shown on screen
+brew "btop"         # see what's using CPU, memory, disk and network
 brew "tlrc"         # tldr: practical examples for any command (tldr tar)
 
 # --- Python -----------------------------------------------------------------
@@ -31,3 +32,4 @@ brew "httpie"       # friendly HTTP client: http GET ...
 
 # --- AI ---------------------------------------------------------------------
 cask "claude-code"  # Claude Code CLI (the VS Code extension is installed separately)
+cask "copilot-cli"  # GitHub Copilot CLI: `copilot` (uses your Copilot license and ~/.copilot/mcp-config.json)

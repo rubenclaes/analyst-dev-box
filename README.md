@@ -28,9 +28,9 @@ Questions come first, then it runs by itself (5–10 minutes). Preview with `…
 - **Data:** `duckdb` (SQL on CSV/Parquet), `sqlite3`, `csvlens`, `jq`, `yq`, Python 3 with `uv`
 - **API specs:** AsyncAPI CLI, `vacuum` (OpenAPI), `httpie`
 - **Git:** `gh` (GitHub CLI), `lazygit`, `delta` diffs
-- **Terminal:** zsh with oh-my-posh, `fzf`, `rg`, `fd`, `bat`, `eza`, `tldr`, `htop`, `tmux`
-- **AI:** Claude Code, MCP servers for Atlassian (Jira, Confluence) and MarkItDown
-- **VS Code:** AsyncAPI/OpenAPI previews, YAML, Python, SQLite, CSV, Markdown, GitHub
+- **Terminal:** zsh with oh-my-posh, `fzf`, `rg`, `fd`, `bat`, `eza`, `tldr`, `btop`, `zellij`, `tmux`
+- **AI:** Claude Code and GitHub Copilot CLI, with MCP servers for Atlassian (Jira, Confluence) and MarkItDown
+- **VS Code:** AsyncAPI/OpenAPI previews, YAML, Python, SQLite, CSV, Markdown with Mermaid diagrams, GitHub
 - **Windows:** Nerd Font, VS Code WSL extension
 
 Optional: `dataden add azure` (Azure CLI) or `dataden add dev` (Node, Java, Go, kubectl).

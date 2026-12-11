@@ -8,6 +8,7 @@ redhat.vscode-yaml             # YAML validation + schema autocomplete
 # Docs
 yzhang.markdown-all-in-one
 bierner.markdown-mermaid
+bpruitt-goddard.mermaid-markdown-syntax-highlighting   # colours for Mermaid diagrams in Markdown and .mmd files
 davidanson.vscode-markdownlint
 
 # Data & Python

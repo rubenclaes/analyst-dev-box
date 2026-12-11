@@ -151,7 +151,7 @@ interview() {
     - A read-only Pulsar browser: dataden pulsar topics / peek / stats
     - Data: DuckDB (SQL on CSV/Parquet), SQLite, Python and uv
     - Git: GitHub CLI (gh), lazygit and readable diffs
-    - AI: Claude Code, with MCP servers for Atlassian and MarkItDown (also for Copilot)
+    - AI: Claude Code and GitHub Copilot CLI, with MCP servers for Atlassian and MarkItDown
     - A friendly terminal: zsh, a clean prompt, fuzzy history search (Ctrl-R)
     - VS Code extensions for specs, Python, SQLite, Markdown and Git$([[ $NO_WINDOWS -eq 0 ]] && printf '\n    - On Windows: the terminal font and the VS Code WSL extension')
 
