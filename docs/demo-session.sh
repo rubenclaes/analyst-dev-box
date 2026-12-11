@@ -1,35 +1,30 @@
 #!/usr/bin/env bash
-# The scripted terminal session behind docs/screenshot.png: real dataden commands, typed at human speed.
-#   1. the welcome screen of the first terminal of the day
-#   2. dataden spec check and dataden spec diff on sample specs (real AsyncAPI and vacuum CLIs)
-# make-demo.py runs this in a pseudo-terminal and renders the result.
+# The scripted terminal sessions behind the README screenshots: real dataden commands, typed at
+# human speed, in the try image (tests/try.sh) with its sample files and fake Pulsar cluster.
+#   bash docs/demo-session.sh SCENE    (main, doctor, spec-check, spec-diff, pulsar)
+# make-demo.py runs a scene in a pseudo-terminal and renders the final screen.
 set -euo pipefail
 
-REPO=$(cd "$(dirname "$0")/.." && pwd)
-WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/projects/specs"
-cp "$REPO"/tests/specs/diff/orders-v*.asyncapi.yaml "$REPO/tests/specs/valid/customers.openapi.yaml" "$WORK/projects/specs/"
-cd "$WORK/projects/specs"
-export XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache"
-unset VIRTUAL_ENV CONDA_PREFIX   # a recorder running inside a venv must not leak into the demo
-
-dataden() { "$REPO/bin/dataden" "$@"; }
-
-prompt() { printf '\e[38;5;39m%s\e[0m \e[38;5;213m❯\e[0m ' "~${PWD#"$WORK"}"; }
+cd ~/demo
+prompt() { printf '\e[38;5;39m%s\e[0m \e[38;5;213m❯\e[0m ' "~${PWD#"$HOME"}"; }
 type_cmd() {
   prompt
-  sleep 0.5
+  sleep 0.3
   local i
-  for ((i = 0; i < ${#1}; i++)); do printf '%s' "${1:i:1}"; sleep 0.03; done
-  sleep 0.35
+  for ((i = 0; i < ${#1}; i++)); do printf '%s' "${1:i:1}"; sleep 0.02; done
+  sleep 0.2
   printf '\n'
 }
-run() { type_cmd "$1"; eval "${3:-$1}"; sleep "${2:-1.5}"; }
+run() { type_cmd "$1"; eval "$1" || true; }
 
-dataden welcome
-run "dataden spec check" 1 "dataden spec check || true"
-run "dataden spec diff orders-v1.asyncapi.yaml orders-v2.asyncapi.yaml" 2 \
-  "dataden spec diff orders-v1.asyncapi.yaml orders-v2.asyncapi.yaml || true"
+case ${1:-main} in
+  main)       dataden welcome; run "dataden help" ;;
+  doctor)     run "dataden doctor" ;;
+  spec-check) cd specs; run "dataden spec check" ;;
+  spec-diff)  cd specs; run "dataden spec diff orders-v1.asyncapi.yaml orders-v2.asyncapi.yaml" ;;
+  pulsar)     run "dataden pulsar topics acme/events"; run "dataden pulsar peek acme/events/customers 1"
+              run "dataden pulsar stats acme/events/customers" ;;
+  *) echo "Unknown scene: $1" >&2; exit 1 ;;
+esac
 prompt
-sleep 1
+sleep 0.5

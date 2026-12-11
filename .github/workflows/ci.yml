@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck bootstrap.sh install.sh bin/dataden lib/*.sh tests/*.sh docs/*.sh
+        run: shellcheck bootstrap.sh install.sh bin/dataden lib/*.sh tests/*.sh tests/try/*.sh docs/*.sh
       - name: zsh syntax
         run: sudo apt-get install -y -qq zsh >/dev/null && zsh -n dotfiles/zshrc
       - name: JSON valid

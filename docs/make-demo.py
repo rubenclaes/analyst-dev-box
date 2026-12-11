@@ -1,7 +1,9 @@
-"""Record docs/demo-session.sh in a real pseudo-terminal and render it as docs/screenshot.png
+"""Record a scene of docs/demo-session.sh in a real pseudo-terminal and render it as a PNG
 (the final screen, trimmed) or, with --out NAME.gif, as an animation.
 
-    uv run --with pyte --with pillow docs/make-demo.py
+    uv run --with pyte --with pillow docs/make-demo.py --scene doctor --out docs/screenshots/doctor.png
+
+Runs inside the try image (see docs/make-screenshots.sh), where dataden and sample data are installed.
 
 Needs a monospace TTF with block characters (default: JetBrains Mono from `apt install fonts-jetbrains-mono`).
 """
@@ -92,13 +94,17 @@ def render(screen, font, bold, cw, ch, pad, top):
 
 
 def main():
+    global COLS
     ap = argparse.ArgumentParser()
     ap.add_argument("--font", default="/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf")
     ap.add_argument("--out", default=str(Path(__file__).with_name("screenshot.png")))
+    ap.add_argument("--scene", default="main", help="scene in demo-session.sh")
+    ap.add_argument("--cols", type=int, default=COLS, help="terminal width")
     args = ap.parse_args()
+    COLS = args.cols
 
     session = Path(__file__).with_name("demo-session.sh")
-    events = compress_idle(record(["bash", str(session)]))
+    events = compress_idle(record(["bash", str(session), args.scene]))
 
     font = ImageFont.truetype(args.font, 15)
     bold = ImageFont.truetype(args.font.replace("Regular", "Bold"), 15)
@@ -132,7 +138,7 @@ def main():
         return line
     leaks = [line for line in map(scrub, screen_text_log) if "/home/" in line or os.environ.get("USER", "\0") in line]
     if leaks:
-        raise SystemExit(f"Refusing to write the GIF, it would show: {leaks[0].strip()!r}")
+        raise SystemExit(f"Refusing to write {args.out}, it would show: {leaks[0].strip()!r}")
 
     if args.out.endswith(".png"):
         # The final screen, without the empty rows below the last line of output.

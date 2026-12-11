@@ -119,12 +119,27 @@ cmd_pulsar_topics() {
   status=$(pulsar_curl "persistent/$tenant/$name/partitioned" "$parted")
   [[ $status == 200 ]] || echo '[]' >"$parted"
   # Partitioned topics once (marked), plain topics without their -partition-N children.
-  jq -rn --slurpfile p "$parted" --slurpfile t "$plain" '
+  local list line
+  list=$(jq -rn --slurpfile p "$parted" --slurpfile t "$plain" '
     ($p[0] | map(sub("^persistent://"; "")) ) as $parts
     | ($parts | map(. + "  (partitioned)")) +
       ($t[0] | map(sub("^persistent://"; "")) | map(select(test("-partition-[0-9]+$") | not)))
-    | sort | .[]'
+    | sort | .[]')
   rm -f "$plain" "$parted"
+  if [[ ! -t 1 ]]; then
+    [[ -z $list ]] || printf '%s\n' "$list"   # plain list for scripts and pipes
+    return 0
+  fi
+  step "Topics in $ns ($(grep -c . <<<"$list" || true))"
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    if [[ $line == *'  (partitioned)' ]]; then
+      printf '    %s•%s %s  %s(partitioned)%s\n' "$C_ACCENT" "$C_OFF" "${line%  (partitioned)}" "$C_DIM" "$C_OFF"
+    else
+      printf '    %s•%s %s\n' "$C_ACCENT" "$C_OFF" "$line"
+    fi
+  done <<<"$list"
+  echo
 }
 
 cmd_pulsar_peek() {

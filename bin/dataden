@@ -15,24 +15,52 @@ load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
 if spinner_enabled; then trap 'printf "\e[?25h"' EXIT; fi   # never leave the cursor hidden (e.g. after Ctrl-C)
 
+COMMANDS=(update doctor spec pulsar add windows welcome logo changelog version uninstall help)
+
+_help_section() { printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_OFF"; }
+_help() { printf '    %s%-22s%s %s\n' "$C_ACCENT" "$1" "$C_OFF" "$2"; }
+
 usage() {
-  cat <<EOF
-dataden: a cozy den for your data (Ubuntu on WSL)
+  printf '\n  '
+  if [[ -n $C_OFF ]]; then _logo_spark 8; printf '  '; fi
+  printf '%sdataden%s %s· a cozy den for your data%s\n' "$C_BOLD" "$C_OFF" "$C_DIM" "$C_OFF"
+  printf '  %sUsage: dataden <command>%s\n' "$C_DIM" "$C_OFF"
+  _help_section "Data and APIs"
+  _help "spec check [FILE…]" "validate AsyncAPI/OpenAPI files (all in this folder by default)"
+  _help "spec diff FILE" "what changed in an AsyncAPI spec vs main; does it break consumers?"
+  _help "pulsar topics T/NS" "list the topics in a namespace"
+  _help "pulsar peek TOPIC [N]" "show the first N messages (--latest for the newest), read-only"
+  _help "pulsar stats TOPIC" "message count, size and backlog per subscription"
+  _help "pulsar setup" "save the Pulsar admin URL and token"
+  _help_section "Keep it running"
+  _help "update" "the latest tools, settings and fixes"
+  _help "doctor" "check that everything works"
+  _help "add azure|dev" "optional extras: Azure CLI, or Node, Java and Go"
+  _help "windows" "Windows side: Nerd Font, VS Code WSL extension, .wslconfig"
+  _help_section "More"
+  _help "welcome" "logo, greeting and a tip (first terminal of the day)"
+  _help "changelog · version" "what changed recently, and which version you have"
+  _help "uninstall" "remove dataden's shell, git and MCP setup"
+  printf '\n  %sRepo: %s%s\n\n' "$C_DIM" "$(tilde "$DATADEN_HOME")" "$C_OFF"
+}
 
-  dataden update            get the latest version and apply it (packages, patches, settings)
-  dataden doctor            check that everything is installed and working
-  dataden pulsar ...        look at Pulsar topics and messages, read-only (dataden pulsar help)
-  dataden spec check|diff    validate specs, or see what changed vs main (dataden spec help)
-  dataden add PROFILE       add an optional profile: ${VALID_PROFILES[*]}
-  dataden windows           Windows-side setup: Nerd Font, VS Code WSL extension, .wslconfig
-  dataden changelog         show what changed recently
-  dataden version           show the installed version
-  dataden logo              show the logo again (because why not)
-  dataden welcome           logo, greeting and a tip of the day (first terminal of the day)
-  dataden uninstall         remove dataden's shell/git setup and restore your previous ~/.zshrc
-
-Repo: ${DATADEN_HOME/#"$HOME"/\~}
-EOF
+# The known command closest to $1 (at most 2 typos away), for "did you mean".
+closest_command() {
+  printf '%s\n' "${COMMANDS[@]}" | awk -v w="$1" '
+    function dist(a, b,    i, j, n, m, d, c) {
+      n = length(a); m = length(b)
+      for (i = 0; i <= n; i++) d[i, 0] = i
+      for (j = 0; j <= m; j++) d[0, j] = j
+      for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) {
+        c = (substr(a, i, 1) != substr(b, j, 1))
+        d[i, j] = d[i-1, j] + 1
+        if (d[i, j-1] + 1 < d[i, j]) d[i, j] = d[i, j-1] + 1
+        if (d[i-1, j-1] + c < d[i, j]) d[i, j] = d[i-1, j-1] + c
+      }
+      return d[n, m]
+    }
+    { k = dist(w, $0); if (best == "" || k < bestk) { best = $0; bestk = k } }
+    END { if (bestk <= 2) print best }'
 }
 
 cmd_update() {
@@ -59,36 +87,39 @@ cmd_update() {
 }
 
 cmd_doctor() {
-  local quiet=0 failures=0
+  local quiet=0 failures=0 n_ok=0 n_todo=0 n_optional=0
   [[ ${1:-} == --quiet ]] && quiet=1
-  check()   { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else fail "$1"; failures=$((failures + 1)); fi; }
-  suggest() { if eval "$2" >/dev/null 2>&1; then [[ $quiet -eq 1 ]] || ok "$1"; else warn "$1: not yet ($3)"; fi; }
+  section() { [[ $quiet -eq 1 ]] || printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_OFF"; }
+  passed()  { n_ok=$((n_ok + 1)); [[ $quiet -eq 1 ]] || ok "$1"; }
+  check()   { if eval "$2" >/dev/null 2>&1; then passed "$1"; else fail "$1"; failures=$((failures + 1)); fi; }
+  suggest() { if eval "$2" >/dev/null 2>&1; then passed "$1"; else warn "$1: not yet ($3)"; n_todo=$((n_todo + 1)); fi; }
   optional() {
     [[ $quiet -eq 1 ]] && return 0
-    if eval "$2" >/dev/null 2>&1; then ok "$1"; else info "- $1: not yet, optional ($3)"; fi
+    if eval "$2" >/dev/null 2>&1; then passed "$1"; else info "${C_DIM}- $1: not yet, optional ($3)${C_OFF}"; n_optional=$((n_optional + 1)); fi
   }
 
   [[ $quiet -eq 1 ]] || step "dataden doctor"
+  section "Shell"
   check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
-  check "Homebrew"                           'have brew'
-  check "AsyncAPI CLI"                       'have asyncapi'
-  check "vacuum (OpenAPI linter)"            'have vacuum'
-  check "GitHub CLI"                         'have gh'
-  check "DuckDB and SQLite"                  'have duckdb && have sqlite3'
-  check "Claude Code"                        'have claude'
-  check "GitHub Copilot CLI"                 'have copilot'
-  check "oh-my-posh prompt"                  'have oh-my-posh'
-  check "Python and uv"                      'have uv && /usr/bin/python3 -c "import venv, ensurepip, sqlite3"'
-  suggest "AsyncAPI usage tracking off"      'asyncapi_tracking_off' 'run: dataden update'
-  suggest "MCP servers for AI agents"        'jq -e ".mcpServers | length > 0" "${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"' 'run: dataden update'
   check "~/.zshrc managed by dataden"         '[[ $(readlink -f ~/.zshrc) == "$DATADEN_HOME/dotfiles/zshrc" ]]'
-  has_profile azure && check "Azure CLI"     'have az'
-  has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
+  check "oh-my-posh prompt"                  'have oh-my-posh'
   suggest "git name and email"               '[[ -n $(git config user.name) && -n $(git config user.email) ]]' \
                                              'git config --global user.name "..."; git config --global user.email "..."'
-  optional "Pulsar connection set up"       '[[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]]' 'dataden pulsar setup'
-  optional "Logged in to GitHub"             'gh auth status' 'gh auth login, only needed for your own GitHub repos'
+  section "Tools"
+  check "Homebrew"                           'have brew'
+  check "Python and uv"                      'have uv && /usr/bin/python3 -c "import venv, ensurepip, sqlite3"'
+  check "DuckDB and SQLite"                  'have duckdb && have sqlite3'
+  check "GitHub CLI"                         'have gh'
+  check "AsyncAPI CLI and vacuum"            'have asyncapi && have vacuum'
+  suggest "AsyncAPI usage tracking off"      'asyncapi_tracking_off' 'run: dataden update'
+  has_profile azure && check "Azure CLI"     'have az'
+  has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
+  section "AI"
+  check "Claude Code"                        'have claude'
+  check "GitHub Copilot CLI"                 'have copilot'
+  suggest "MCP servers for AI agents"        'jq -e ".mcpServers | length > 0" "${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"' 'run: dataden update'
   if is_wsl; then
+    section "Windows and VS Code"
     suggest "VS Code reachable from WSL"     'have code' 'install VS Code on Windows, then open a new terminal'
     if have code; then
       local missing
@@ -97,13 +128,24 @@ cmd_doctor() {
     fi
     suggest "Nerd Font installed on Windows" 'nerd_font_installed' 'run: dataden windows'
   fi
+  section "Connections"
+  optional "Pulsar connection set up"       '[[ -f $PULSAR_CONF || -n ${PULSAR_ADMIN_URL:-} ]]' 'dataden pulsar setup'
+  optional "Logged in to GitHub"             'gh auth status' 'gh auth login, only needed for your own GitHub repos'
   suggest "Up to date with GitHub"           'repo_up_to_date' 'run: dataden update'
 
   if [[ $failures -gt 0 ]]; then
+    echo
     fail "$failures problem(s). Running 'dataden update' fixes most of them."
     return 1
   fi
-  [[ $quiet -eq 1 ]] && ok "Health check passed (details: dataden doctor)"
+  if [[ $quiet -eq 1 ]]; then
+    ok "Health check passed (details: dataden doctor)"
+  else
+    printf '\n  %s✓ %d ok%s' "$C_GREEN" "$n_ok" "$C_OFF"
+    if ((n_todo)); then printf '  %s! %d to look at%s' "$C_YELLOW" "$n_todo" "$C_OFF"; fi
+    if ((n_optional)); then printf '  %s- %d optional%s' "$C_DIM" "$n_optional" "$C_OFF"; fi
+    printf '\n\n'
+  fi
   return 0
 }
 
@@ -218,5 +260,6 @@ case "$cmd" in
   changelog) git -C "$DATADEN_HOME" --no-pager log --format='%as  %s' -20 ;;
   version)   echo "dataden $(git -C "$DATADEN_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
   help|-h|--help) usage ;;
-  *) usage; die "Unknown command: $cmd" ;;
+  *) guess=$(closest_command "$cmd")
+     die "Unknown command: $cmd.${guess:+ Did you mean: dataden $guess?} All commands: dataden help" ;;
 esac
