@@ -351,15 +351,7 @@ step_dotfiles() {
 # vscode/mcp-config.json. Each server is added once: remove one and later updates leave it out.
 setup_mcp() {
   local defaults="$DATADEN_HOME/vscode/mcp-config.json" config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json"
-  local seen="$STATE_DIR/mcp-servers-added" name new=() server=()
-  # uvx downloads a server's packages on first start, which can outlast an AI client's start-up
-  # timeout. Fetch them now (quick when they're already cached).
-  while IFS=$'\t' read -r -a server; do
-    run_quiet --soft "Preparing the ${server[0]} MCP server" "${server[@]:1}" --help ||
-      warn "Could not prepare the ${server[0]} MCP server; it downloads on first use instead"
-  done < <(jq -r '.mcpServers | to_entries[] | select(.value.command // "" | endswith("/uvx"))
-                  | [.key, .value.command] + .value.args | @tsv' "$defaults")
-
+  local seen="$STATE_DIR/mcp-servers-added" name new=() server=() configured
   touch "$seen"
   while IFS= read -r name; do
     grep -qxF "$name" "$seen" || new+=("$name")
@@ -391,8 +383,21 @@ setup_mcp() {
     fi
     printf '%s\n' "${new[@]}" >>"$seen"
     ok "MCP servers added: ${new[*]} (Copilot and Claude Code; Atlassian asks you to sign in on first use)"
-  else
-    ok "MCP servers set up ($(jq -r '.mcpServers | keys | join(", ")' "$defaults"))"
+  fi
+  [[ -s $config ]] && jq -e . "$config" >/dev/null 2>&1 || return 0
+
+  # uvx downloads a server's packages on first start, which can outlast an AI client's start-up
+  # timeout. Fetch them now (quick when cached), only for dataden's servers you still have.
+  while IFS=$'\t' read -r -a server; do
+    run_quiet --soft "Preparing the ${server[0]} MCP server" "${server[@]:1}" --help ||
+      warn "Could not prepare the ${server[0]} MCP server; it downloads on first use instead"
+  done < <(jq -r -s '(.[0].mcpServers | keys) as $ours | .[1].mcpServers // {} | to_entries[]
+                     | select((.key | IN($ours[])) and (.value.command // "" | endswith("/uvx")))
+                     | [.key, .value.command] + .value.args | @tsv' "$defaults" "$config")
+
+  if ((${#new[@]} == 0)); then
+    configured=$(jq -r '.mcpServers // {} | keys | join(", ")' "$config")
+    ok "MCP servers: ${configured:-none}"
   fi
 }
 

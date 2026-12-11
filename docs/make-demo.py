@@ -20,15 +20,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 COLS, ROWS = 124, 40
 FPS = 12
-MAX_IDLE = 1.6  # seconds; longer pauses (e.g. installing packages) are shortened
+MAX_IDLE = 1.6  # seconds; longer pauses (e.g. a slow CLI) are shortened
 
-# Answers typed (like a person) when the installer asks something during the demo.
-ANSWERS = [
-    ("Your full name", "Ada Lovelace"),
-    ("Your work email", "ada@example.com"),
-    ("Connect to a Pulsar cluster now?", "n"),
-    ("Also set up the Windows side", "y"),
-]
 # Public by design: the repo URL may show the GitHub account name.
 ALLOWED = ["githubusercontent.com/rubenclaes", "github.com/rubenclaes"]
 
@@ -46,7 +39,7 @@ def record(cmd: list[str]) -> list[tuple[float, bytes]]:
         os.environ.update(TERM="xterm-256color", COLUMNS=str(COLS), LINES=str(ROWS))
         os.execvp(cmd[0], cmd)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
-    start, events, seen, answers = time.monotonic(), [], "", list(ANSWERS)
+    start, events = time.monotonic(), []
     while True:
         try:
             chunk = os.read(fd, 65536)
@@ -55,14 +48,6 @@ def record(cmd: list[str]) -> list[tuple[float, bytes]]:
         if not chunk:
             break
         events.append((time.monotonic() - start, chunk))
-        seen += chunk.decode("utf-8", "replace")
-        if answers and answers[0][0] in seen:
-            needle, reply = answers.pop(0)
-            seen = seen.split(needle, 1)[1]
-            time.sleep(0.6)
-            for ch in reply + "\n":
-                os.write(fd, ch.encode())
-                time.sleep(0.07)
     os.waitpid(pid, 0)
     return events
 

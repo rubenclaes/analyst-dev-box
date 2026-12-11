@@ -142,10 +142,28 @@ cmd_windows() {
   return "$status"
 }
 
+# Remove the MCP servers dataden added, but only entries that still match dataden's defaults.
+uninstall_mcp() {
+  local config="${COPILOT_HOME:-$HOME/.copilot}/mcp-config.json" defaults="$DATADEN_HOME/vscode/mcp-config.json"
+  local seen="$STATE_DIR/mcp-servers-added" names removed name kept
+  [[ -s $seen && -s $config ]] && jq -e . "$config" >/dev/null 2>&1 || return 0
+  names=$(jq -R . "$seen" | jq -s .)
+  local ours='.[0].mcpServers as $d | def ours: (.key | IN($n[])) and .value == $d[.key];'
+  removed=$(jq -r -s --argjson n "$names" "$ours"' .[1].mcpServers // {} | to_entries[] | select(ours) | .key' "$defaults" "$config")
+  [[ -n $removed ]] || return 0
+  kept=$(jq -s --argjson n "$names" "$ours"' .[1] | .mcpServers = (.mcpServers // {} | with_entries(select(ours | not)))' "$defaults" "$config")
+  printf '%s\n' "$kept" >"$config"
+  if have claude; then
+    for name in $removed; do claude mcp remove "$name" -s user >/dev/null 2>&1 || true; done
+  fi
+  ok "Removed dataden's MCP servers: $(tr '\n' ' ' <<<"$removed")"
+}
+
 cmd_uninstall() {
   step "Uninstall dataden setup"
   cat <<INFO
-    This restores your previous ~/.zshrc and removes dataden's git include and the dataden command.
+    This restores your previous ~/.zshrc and removes dataden's git include, the MCP servers it
+    added (unless you changed them) and the dataden command.
     Installed tools stay (Homebrew packages, VS Code extensions), as do
     ~/.zshrc.local, your projects and this repo folder.
 INFO
@@ -169,6 +187,7 @@ INFO
   fi
   git config --global --fixed-value --unset-all include.path "$DATADEN_HOME/dotfiles/gitconfig" 2>/dev/null &&
     ok "Removed dataden's git defaults from ~/.gitconfig"
+  uninstall_mcp
   if [[ -L $HOME/.local/bin/dataden ]]; then rm "$HOME/.local/bin/dataden" && ok "Removed the dataden command"; fi
   rm -rf "$STATE_DIR" "$(dirname "$LOG_FILE")"
   cat <<INFO

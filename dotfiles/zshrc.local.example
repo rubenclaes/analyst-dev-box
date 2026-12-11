@@ -3,7 +3,8 @@
 #
 # Examples:
 #   alias proj='cd ~/projects'
-#   export PULSAR_URL="pulsar://my-broker:6650"
-#   export DATADEN_LOGO=never      # or: always, static (no animation); default: first terminal of the day
+#   export DATADEN_LOGO=static     # welcome screen without animation
+#   export DATADEN_LOGO=never      # or: always; default: first terminal of the day
 #
-# Don't put passwords or tokens here. Keep them in a project's .env file (git-ignored).
+# Don't put passwords or tokens here: use `dataden pulsar setup` for Pulsar, and a git-ignored
+# .env file in a project for anything else.

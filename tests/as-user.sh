@@ -58,9 +58,13 @@ zsh -i -c 'echo "zsh ok: $DATADEN_HOME"; type csv >/dev/null'
 # Tab completion for dataden is registered.
 zsh -i -c 'whence -w _dataden && (( $+_comps[dataden] ))'
 
-# Uninstall restores a clean state.
+# Uninstall restores a clean state, keeping MCP servers that aren't dataden's.
+jq '.mcpServers.mine = {"type": "http", "url": "https://example.invalid/mcp"}' ~/.copilot/mcp-config.json >/tmp/mcp.json &&
+  mv /tmp/mcp.json ~/.copilot/mcp-config.json
 dataden uninstall --yes
 [[ ! -L ~/.zshrc ]]
+[[ $(jq -c '.mcpServers | keys' ~/.copilot/mcp-config.json) == '["mine"]' ]]
+if claude mcp get markitdown >/dev/null 2>&1; then echo 'markitdown left in Claude Code'; exit 1; fi
 if git config --global --get-all include.path | grep dataden; then echo 'git include not removed'; exit 1; fi
 [[ ! -e ~/.local/bin/dataden ]]
 echo "uninstall ok"
