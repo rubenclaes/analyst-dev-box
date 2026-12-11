@@ -73,31 +73,38 @@ zsh -i -c 'echo "zsh ok: $DATADEN_HOME"; type csv >/dev/null'
 zsh -i -c 'whence -w _dataden && (( $+_comps[dataden] ))'
 
 # --- Work and housekeeping commands (non-Windows parts; tests/windows-settings.Tests.ps1 covers Windows).
-dataden help | grep -q 'convert FILE'
-dataden memroy 2>&1 | grep -q 'Did you mean: dataden memory'
+# says PATTERN CMD...: CMD's output (stdout and stderr) matches PATTERN. Captured first, so an early-exiting
+# grep can't break the pipe (pipefail).
+says() {
+  local out
+  out=$("${@:2}" 2>&1) || true
+  grep -q -- "$1" <<<"$out" || { echo "expected '$1' from: ${*:2}"; echo "$out"; return 1; }
+}
+says 'convert FILE' dataden help
+says 'Did you mean: dataden memory' dataden memroy
 
 # memory: usage, and the WSL limit written into .wslconfig without touching anything else (CRLF kept).
-dataden memory | grep -q 'Ubuntu uses'
+says 'Ubuntu uses' dataden memory
 conf=$(mktemp)
 printf '[wsl2]\r\n# memory=8GB\r\nprocessors=4\r\n\r\n[experimental]\r\nautoMemoryReclaim=gradual\r\n' >"$conf"
 DATADEN_WSLCONFIG=$conf dataden memory 6gb >/dev/null
 grep -q $'^memory=6GB\r$' "$conf" && grep -q $'^processors=4\r$' "$conf" && grep -q $'^autoMemoryReclaim=gradual\r$' "$conf"
-DATADEN_WSLCONFIG=$conf dataden memory | grep -q 'WSL limit: 6GB'
+says 'WSL limit: 6GB' env DATADEN_WSLCONFIG="$conf" dataden memory
 DATADEN_WSLCONFIG=$conf dataden memory default >/dev/null
 grep -q $'^# memory=6GB\r$' "$conf"
 printf '[experimental]\nx=1\n' >"$conf"
 DATADEN_WSLCONFIG=$conf dataden memory 8GB >/dev/null
-grep -A1 '^\[wsl2\]' "$conf" | grep -q '^memory=8GB$' && grep -q '^x=1$' "$conf"
+[[ $(grep -A1 '^\[wsl2\]' "$conf") == *$'\n'memory=8GB ]] && grep -q '^x=1$' "$conf"
 rm -f "$conf"
 
 # clean frees space and says how much.
-dataden clean | grep -q 'Freed'
+says 'Freed' dataden clean
 
 # backup: projects and settings in, caches and secrets out.
 mkdir -p ~/projects/demo/node_modules/pkg ~/.ssh
 echo 'region,amount' >~/projects/demo/data.csv
 touch ~/projects/demo/node_modules/pkg/index.js ~/.ssh/id_test
-dataden backup | grep -q 'Saved'
+says 'Saved' dataden backup
 backup=$(ls ~/dataden-backups/dataden-backup-*.tar.gz)
 tar -tzf "$backup" >/tmp/backup.list
 grep -q '^./projects/demo/data.csv$' /tmp/backup.list
@@ -106,8 +113,8 @@ if grep -qE 'node_modules|\.ssh|\.cache/|pulsar.env' /tmp/backup.list; then echo
 # share copies to Downloads; report zips the checks.
 dataden share ~/projects/demo/data.csv >/dev/null && [[ -f ~/Downloads/data.csv ]]
 (cd /tmp && dataden report >/dev/null)
-unzip -l /tmp/dataden-report-*.zip | grep -q doctor.txt
-unzip -l /tmp/dataden-report-*.zip | grep -q network.txt
+says doctor.txt unzip -l /tmp/dataden-report-*.zip
+says network.txt unzip -l /tmp/dataden-report-*.zip
 
 # net: every check runs (in parallel) and GitHub answers.
 dataden net >/tmp/net.log || true
@@ -122,7 +129,7 @@ ws.append(["region", "amount"]); ws.append(["north", 17]); wb.save("/tmp/sales.x
 dataden convert /tmp/sales.xlsx >/dev/null && grep -q 'north' /tmp/sales.md
 
 # login shows every service; jira explains how to sign in.
-dataden login </dev/null | grep -q 'GitHub (also Copilot CLI)'
+says 'GitHub (also Copilot CLI)' dataden login </dev/null
 acli --version >/dev/null
 if dataden jira >/tmp/jira.log 2>&1; then echo 'jira worked without sign-in?'; exit 1; fi
 grep -q 'dataden login jira' /tmp/jira.log
@@ -138,19 +145,20 @@ openssl s_server -quiet -accept 8443 -cert "$ca/site.pem" -key "$ca/site.key" -w
 tls_server=$!
 sleep 1
 if curl -fsS https://localhost:8443 >/dev/null 2>&1; then echo 'untrusted certificate accepted'; exit 1; fi
-dataden certs --from "$ca/site.pem" 2>&1 | grep -q 'not a certificate authority'
-dataden certs --from "$ca/ca.pem" | grep -q 'Trusted: Contoso Test Root CA'
-curl -fsS https://localhost:8443 >/dev/null
+says 'not a certificate authority' dataden certs --from "$ca/site.pem"
+says 'Trusted: Contoso Test Root CA' dataden certs --from "$ca/ca.pem"
+/usr/bin/curl -fsS https://localhost:8443 >/dev/null                  # Ubuntu's certificate store
+zsh -i -c 'curl -fsS https://localhost:8443 >/dev/null'               # whichever curl the shell finds
 zsh -i -c 'node -e "fetch(\"https://localhost:8443\").then(r => process.exit(r.ok ? 0 : 1), e => { console.error(e); process.exit(1) })"'
 zsh -i -c 'uv run -q --no-project --python 3.12 python -c "import urllib.request; urllib.request.urlopen(\"https://localhost:8443\")"'
-/home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit | grep -q '^dataden-'
-dataden certs --list | grep -q 'Contoso Test Root CA'
-dataden certs --from "$ca/ca.pem" | grep -q 'Nothing new'
+says '^dataden-' /home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit
+says 'Contoso Test Root CA' dataden certs --list
+says 'Nothing new' dataden certs --from "$ca/ca.pem"
 ./install.sh --yes >/dev/null   # an update keeps the certificate (and re-adds it to Java)
-/home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit | grep -q '^dataden-'
+says '^dataden-' /home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit
 dataden certs --remove >/dev/null
-if curl -fsS https://localhost:8443 >/dev/null 2>&1; then echo 'certificate still trusted after --remove'; exit 1; fi
-if /home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit | grep -q '^dataden-'; then
+if /usr/bin/curl -fsS https://localhost:8443 >/dev/null 2>&1; then echo 'certificate still trusted after --remove'; exit 1; fi
+if [[ $(/home/linuxbrew/.linuxbrew/opt/openjdk@21/bin/keytool -list -cacerts -storepass changeit) == *$'\n'dataden-* ]]; then
   echo 'certificate still in Java after --remove'; exit 1
 fi
 kill "$tls_server"

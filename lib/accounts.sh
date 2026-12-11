@@ -68,7 +68,7 @@ cmd_login() {
     if who=$(login_status "$svc"); then
       ok "$(printf '%-26s' "$(login_title "$svc")") ${C_DIM}${who}${C_OFF}"
     else
-      warn "$(printf '%-26s' "$(login_title "$svc")") not signed in   ${C_DIM}dataden login $svc${C_OFF}"
+      warn "$(printf '%-26s' "$(login_title "$svc")") not signed in   ${C_DIM}dataden login ${svc/atlassian/jira}${C_OFF}"
       missing+=("$svc")
     fi
   done

@@ -94,14 +94,15 @@ def render(screen, font, bold, cw, ch, pad, top):
 
 
 def main():
-    global COLS
+    global COLS, ROWS
     ap = argparse.ArgumentParser()
     ap.add_argument("--font", default="/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf")
     ap.add_argument("--out", default=str(Path(__file__).with_name("screenshot.png")))
     ap.add_argument("--scene", default="main", help="scene in demo-session.sh")
     ap.add_argument("--cols", type=int, default=COLS, help="terminal width")
+    ap.add_argument("--rows", type=int, default=ROWS, help="terminal height")
     args = ap.parse_args()
-    COLS = args.cols
+    COLS, ROWS = args.cols, args.rows
 
     session = Path(__file__).with_name("demo-session.sh")
     events = compress_idle(record(["bash", str(session), args.scene]))

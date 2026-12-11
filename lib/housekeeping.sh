@@ -143,7 +143,7 @@ memory_show() {
     info "WSL limit: $limit   ${C_DIM}($(display_path "$conf"))${C_OFF}"
   fi
   echo
-  info "${C_DIM}Change it: dataden memory 8GB · default: dataden memory default · give memory back now: dataden memory free${C_OFF}"
+  info "${C_DIM}Set a limit: dataden memory 8GB · give memory back now: dataden memory free${C_OFF}"
   echo
 }
 

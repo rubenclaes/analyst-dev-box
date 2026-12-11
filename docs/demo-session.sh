@@ -15,7 +15,7 @@ type_cmd() {
   sleep 0.2
   printf '\n'
 }
-run() { type_cmd "$1"; eval "$1" || true; }
+run() { type_cmd "$1"; eval "${2:-$1}" || true; }   # run "shown command" ["command actually run"]
 
 case ${1:-main} in
   main)       dataden welcome; run "dataden help" ;;
@@ -26,7 +26,7 @@ case ${1:-main} in
               run "dataden pulsar stats acme/events/customers" ;;
   convert)    run "dataden convert sales.xlsx"; run "head -n 6 sales.md" ;;
   net)        run "dataden net" ;;
-  login)      run "dataden login" ;;
+  login)      run "dataden login" "dataden login </dev/null" ;;   # status only, no sign-in questions
   memory)     run "dataden memory" ;;
   *) echo "Unknown scene: $1" >&2; exit 1 ;;
 esac
