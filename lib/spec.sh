@@ -47,8 +47,8 @@ spec_check() {
     kind=$(spec_kind "$f")
     rc=0
     case $kind in
-      asyncapi) run_quiet --soft "asyncapi validate $f" env SUPPRESS_NO_CONFIG_WARNING=1 asyncapi validate "$f" || rc=$? ;;
-      openapi)  run_quiet --soft "vacuum lint $f" vacuum lint "$f" || rc=$? ;;
+      asyncapi) run_quiet --soft "Validating $f" env SUPPRESS_NO_CONFIG_WARNING=1 asyncapi validate "$f" || rc=$? ;;
+      openapi)  run_quiet --soft "Linting $f" vacuum lint "$f" || rc=$? ;;
       *) warn "$f: not an AsyncAPI or OpenAPI file, skipped"; continue ;;
     esac
     checked=$((checked + 1))
@@ -120,7 +120,7 @@ spec_diff() {
   [[ -f $new ]] || die "File not found: $new"
   [[ $(spec_kind "$new") == asyncapi ]] || die "spec diff works on AsyncAPI files ($new isn't one)."
 
-  if ! run_quiet --soft "asyncapi diff" env SUPPRESS_NO_CONFIG_WARNING=1 asyncapi diff "$old" "$new" -f json --no-error; then
+  if ! run_quiet --soft "Comparing the two versions" env SUPPRESS_NO_CONFIG_WARNING=1 asyncapi diff "$old" "$new" -f json --no-error; then
     [[ -z $tmp ]] || rm -rf "$tmp"
     fail "Couldn't compare: both versions must be valid AsyncAPI of the same major version."
     grep -vE '^[[:space:]]*$|^WARNING: ' "$LAST_OUTPUT" | sed 's/^/      /' | head -n 15
@@ -130,7 +130,8 @@ spec_diff() {
   [[ -z $tmp ]] || rm -rf "$tmp"
 
   local rows
-  rows=$(sed -n '/^{/,$p' "$LAST_OUTPUT" | jq -r -f "$DATADEN_HOME/lib/spec-diff.jq")
+  # Only the JSON object: newer AsyncAPI CLIs print analytics notices before and after it.
+  rows=$(sed -n '/^{/,/^}/p' "$LAST_OUTPUT" | jq -r -f "$DATADEN_HOME/lib/spec-diff.jq")
   local version breaking review safe docs
   version=$(awk -F'\t' '$1 == "version" {print $3 " -> " $4}' <<<"$rows")
   breaking=$(grep -c '^breaking' <<<"$rows" || true)

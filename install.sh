@@ -60,6 +60,7 @@ SUDO_KEEPALIVE_PID=""
 cleanup() {
   rm -f "$LAST_OUTPUT"
   if [[ -n $SUDO_KEEPALIVE_PID ]]; then kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true; fi
+  if spinner_enabled; then printf '\e[?25h'; fi   # never leave the cursor hidden (e.g. after Ctrl-C)
 }
 trap cleanup EXIT
 
@@ -89,11 +90,15 @@ declare -A STAGE_TITLE=(
 )
 STAGE_NO=0
 STAGE_TOTAL=0
-stage() {   # prints "[n/N] title" for the calling step function
+stage() {   # prints "▰▰▱▱  [n/N] title" for the calling step function
   STAGE_NO=$((STAGE_NO + 1))
   CURRENT_STAGE=${STAGE_TITLE[${FUNCNAME[1]}]}
-  set -- "$CURRENT_STAGE"
-  printf '\n%s[%d/%d] %s%s\n' "$C_BOLD$C_CYAN" "$STAGE_NO" "$STAGE_TOTAL" "$1" "$C_OFF"
+  local bar='' i
+  for ((i = 1; i <= STAGE_TOTAL; i++)); do
+    if ((i <= STAGE_NO)); then bar+='▰'; else bar+='▱'; fi
+  done
+  printf '\n  %s%s%s  %s[%d/%d]%s %s%s%s\n' "$C_ACCENT" "$bar" "$C_OFF" "$C_DIM" "$STAGE_NO" "$STAGE_TOTAL" "$C_OFF" \
+    "$C_BOLD" "$CURRENT_STAGE" "$C_OFF"
 }
 
 ask_yn() {   # ask_yn "Question" Y|N -> 0 for yes
@@ -144,6 +149,7 @@ interview() {
     - Ubuntu updates and the basics (git, zsh, curl)
     - AsyncAPI and OpenAPI tools: dataden spec check / diff, VS Code previews
     - A read-only Pulsar browser: dataden pulsar topics / peek / stats
+    - Python, uv and VS Code support for Python and SQLite
     - A friendly terminal: zsh, a clean prompt, fuzzy history search (Ctrl-R)
     - VS Code extensions for specs, Markdown and Git$([[ $NO_WINDOWS -eq 0 ]] && printf '\n    - On Windows: the terminal font and the VS Code WSL extension')
 
@@ -194,17 +200,16 @@ setup_profiles() {
 }
 
 apt_install() {
-  run_quiet "apt install $*" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
+  run_quiet "Installing Ubuntu packages" sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }
 
 step_apt() {
   stage
   local pkgs=()
   mapfile -t pkgs < <(read_list "$DATADEN_HOME/packages/apt.txt")
-  run_quiet "apt update" sudo apt-get update
+  run_quiet "Refreshing the Ubuntu package list" sudo apt-get update
   apt_install "${pkgs[@]}"
-  info "Applying Ubuntu security and bug-fix updates..."
-  run_quiet "Ubuntu updates" sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
+  run_quiet "Applying Ubuntu security and bug-fix updates" sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
   local n
   n=$(grep -oE '^[0-9]+ upgraded' "$LAST_OUTPUT" | cut -d' ' -f1 || true)
   if [[ ${n:-0} -gt 0 ]]; then ok "Ubuntu: $n package(s) updated"; else ok "Ubuntu packages up to date"; fi
@@ -219,7 +224,7 @@ step_azure() {
     sudo chmod go+r /etc/apt/keyrings/microsoft.gpg
     printf 'Types: deb\nURIs: https://packages.microsoft.com/repos/azure-cli/\nSuites: %s\nComponents: main\nArchitectures: %s\nSigned-by: /etc/apt/keyrings/microsoft.gpg\n' \
       "$(lsb_release -cs)" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/azure-cli.sources >/dev/null
-    run_quiet "apt update" sudo apt-get update
+    run_quiet "Refreshing the Ubuntu package list" sudo apt-get update
   fi
   apt_install azure-cli
   ok "az $(az version --query '"azure-cli"' -o tsv 2>/dev/null)"
@@ -228,27 +233,25 @@ step_azure() {
 step_brew() {
   stage
   if [[ ! -x $BREW_BIN ]]; then
-    info "Installing Homebrew (takes a few minutes the first time)..."
     local script
     script=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
-    run_quiet "Homebrew install" env NONINTERACTIVE=1 /bin/bash -c "$script"
+    run_quiet "Installing Homebrew (a few minutes, only the first time)" env NONINTERACTIVE=1 /bin/bash -c "$script"
   fi
   load_brew
   export HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-  run_quiet --soft "brew update" brew update || warn "Could not refresh Homebrew (offline?); using cached package info"
+  run_quiet --soft "Refreshing Homebrew" brew update || warn "Could not refresh Homebrew (offline?); using cached package info"
   brew_bundle "$DATADEN_HOME/packages/Brewfile.base"
   if has_profile dev; then brew_bundle "$DATADEN_HOME/packages/Brewfile.dev"; fi
-  run_quiet --soft "brew cleanup" brew cleanup || true
+  run_quiet --soft "Tidying up old versions" brew cleanup || true
 }
 
 # Install/upgrade one Brewfile and report only what changed.
 brew_bundle() {
   local file=$1 installed upgraded total
-  info "Checking $(basename "$file") (installs new tools, upgrades outdated ones)..."
-  run_quiet "brew bundle $(basename "$file")" brew bundle --file "$file"
+  total=$(grep -cE '^(brew|cask) ' "$file" || true)
+  run_quiet "Checking $total tools from $(basename "$file") (installs new ones, upgrades outdated ones)" brew bundle --file "$file"
   installed=$(sed -n 's/^Installing \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
   upgraded=$(sed -n 's/^Upgrading \([^ ]*\).*/\1/p' "$LAST_OUTPUT" | tr '\n' ' ')
-  total=$(grep -cE '^(brew|cask) ' "$file" || true)
   [[ -z $installed ]] || ok "Installed: $installed"
   [[ -z $upgraded ]] || ok "Upgraded: $upgraded"
   if [[ -z $installed && -z $upgraded ]]; then ok "All $total tools up to date"; fi
@@ -259,18 +262,18 @@ step_ohmyzsh() {
   if [[ ! -d $HOME/.oh-my-zsh ]]; then
     local script
     script=$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)
-    run_quiet "oh-my-zsh install" env RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$script" "" --unattended
+    run_quiet "Installing oh-my-zsh" env RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$script" "" --unattended
   else
-    run_quiet --soft "oh-my-zsh update" git -C "$HOME/.oh-my-zsh" pull --ff-only ||
+    run_quiet --soft "Updating oh-my-zsh" git -C "$HOME/.oh-my-zsh" pull --ff-only ||
       warn "Could not update oh-my-zsh (offline, or local changes in ~/.oh-my-zsh)"
   fi
   local dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins" repo name
   for repo in zsh-users/zsh-autosuggestions zsh-users/zsh-syntax-highlighting zsh-users/zsh-history-substring-search; do
     name=${repo#*/}
     if [[ -d $dir/$name/.git ]]; then
-      run_quiet --soft "update $name" git -C "$dir/$name" pull --ff-only || warn "Could not update $name"
+      run_quiet --soft "Updating $name" git -C "$dir/$name" pull --ff-only || warn "Could not update $name"
     else
-      run_quiet "install $name" git clone --depth 1 "https://github.com/$repo" "$dir/$name"
+      run_quiet "Installing $name" git clone --depth 1 "https://github.com/$repo" "$dir/$name"
     fi
   done
   ok "oh-my-zsh and plugins up to date"
@@ -344,17 +347,20 @@ step_vscode() {
   fi
   local lists=("$DATADEN_HOME/packages/vscode-extensions.base.txt")
   has_profile dev && lists+=("$DATADEN_HOME/packages/vscode-extensions.dev.txt")
-  local installed want ext added=0
+  local installed want ext added=() failed=()
   installed=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
   want=$(cat "${lists[@]}" | sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' | tr '[:upper:]' '[:lower:]' | sort -u)
   for ext in $want; do
     if ! grep -qxF "$ext" <<<"$installed"; then
-      info "Installing extension $ext"
-      code --install-extension "$ext" --force >/dev/null 2>&1 || warn "Failed to install $ext"
-      added=$((added + 1))
+      if run_quiet --soft "Installing extension $ext" code --install-extension "$ext" --force; then
+        added+=("$ext")
+      else
+        failed+=("$ext")
+      fi
     fi
   done
-  ok "VS Code extensions present ($added newly installed)"
+  if ((${#added[@]})); then ok "Installed ${#added[@]} extension(s): ${added[*]}"; else ok "All VS Code extensions present"; fi
+  if ((${#failed[@]})); then warn "Could not install: ${failed[*]} (retry with: dataden update)"; fi
 
   # Machine settings apply only to this WSL distro; the user's own keys win.
   local machine="$HOME/.vscode-server/data/Machine/settings.json" defaults="$DATADEN_HOME/vscode/machine-settings.json"
@@ -392,18 +398,30 @@ finish() {
   step "Health check"
   "$DATADEN_HOME/bin/dataden" doctor --quiet || true
   if [[ $FIRST_RUN -eq 1 ]]; then
+    local i rule
+    rule=$(printf '%*s' 52 '')
+    rule=${rule// /─}
+    printf '\n  %s%s%s\n' "$C_DIM" "$rule" "$C_OFF"
+    for i in "${!STAGES[@]}"; do
+      printf '  %s✓%s %-40s %s%9s%s\n' "$C_GREEN" "$C_OFF" "${STAGE_TITLE[${STAGES[i]}]}" "$C_DIM" "$(fmt_duration "${STAGE_SECONDS[i]:-0}")" "$C_OFF"
+    done
+    printf '  %s%s%s\n\n  ' "$C_DIM" "$rule" "$C_OFF"
+    if [[ -n $C_OFF ]]; then _logo_spark 8; printf '  '; fi
     cat <<NEXT
+${C_BOLD}${C_GREEN}dataden is ready${C_OFF} ${C_DIM}(took $(fmt_duration "$elapsed"))${C_OFF}
 
-  ${C_BOLD}${C_GREEN}dataden is ready${C_OFF} (took $((elapsed / 60))m $((elapsed % 60))s). Open a new Ubuntu terminal, then try:
+  Open a new Ubuntu terminal, then try:
 
-    dataden spec check          validate the AsyncAPI/OpenAPI files in a folder
-    dataden pulsar topics T/NS  list Pulsar topics$([[ $DO_PULSAR -eq 0 ]] && printf ' (first: dataden pulsar setup)')
-    dataden help                everything else
+    ${C_ACCENT}dataden spec check${C_OFF}          validate the AsyncAPI/OpenAPI files in a folder
+    ${C_ACCENT}dataden pulsar topics T/NS${C_OFF}  list Pulsar topics$([[ $DO_PULSAR -eq 0 ]] && printf ' (first: dataden pulsar setup)')
+    ${C_ACCENT}csv data.csv${C_OFF}                scroll through a CSV file
+    ${C_ACCENT}uv venv${C_OFF}                     an isolated Python environment for a project
+    ${C_ACCENT}dataden help${C_OFF}                everything else
 
-  Updates: the terminal tells you when there's something new; then run  dataden update
+  Updates: the terminal tells you when there's something new; then run ${C_ACCENT}dataden update${C_OFF}
 NEXT
   else
-    ok "Up to date (took $((elapsed / 60))m $((elapsed % 60))s). Details: $(tilde "$LOG_FILE")"
+    ok "Up to date (took $(fmt_duration "$elapsed")). Details: $(tilde "$LOG_FILE")"
   fi
 }
 
@@ -425,5 +443,10 @@ if [[ $DRY_RUN -eq 1 ]]; then
 fi
 
 get_sudo
-for fn in "${STAGES[@]}"; do "$fn"; done
+STAGE_SECONDS=()
+for fn in "${STAGES[@]}"; do
+  stage_start=$SECONDS
+  "$fn"
+  STAGE_SECONDS+=($((SECONDS - stage_start)))
+done
 finish

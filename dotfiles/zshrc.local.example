@@ -4,6 +4,6 @@
 # Examples:
 #   alias proj='cd ~/projects'
 #   export PULSAR_URL="pulsar://my-broker:6650"
-#   export DATADEN_LOGO=never      # or: always (default: first terminal of the day)
+#   export DATADEN_LOGO=never      # or: always, static (no animation); default: first terminal of the day
 #
 # Don't put passwords or tokens here. Keep them in a project's .env file (git-ignored).

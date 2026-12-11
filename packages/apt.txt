@@ -9,6 +9,8 @@ git
 gnupg
 locales
 procps
+python3
+python3-venv      # isolated Python environments, without modifying system Python
 unzip
 zip
 zsh

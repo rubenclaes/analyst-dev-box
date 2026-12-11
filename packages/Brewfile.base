@@ -9,6 +9,11 @@ brew "ripgrep"      # fast text search: rg
 brew "fd"           # fast file find
 brew "tree"
 brew "tmux"
+brew "htop"         # see what's using CPU and memory
+brew "tlrc"         # tldr: practical examples for any command (tldr tar)
+
+# --- Python -----------------------------------------------------------------
+brew "uv"           # Python environments and packages without changing system Python
 
 # --- Git & GitHub -----------------------------------------------------------
 brew "gh"           # GitHub CLI

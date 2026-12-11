@@ -8,6 +8,13 @@ redhat.vscode-yaml             # YAML validation + schema autocomplete
 # Docs
 yzhang.markdown-all-in-one
 bierner.markdown-mermaid
+davidanson.vscode-markdownlint
+
+# Data & Python
+alexcvzz.vscode-sqlite         # browse local SQLite databases
+ms-python.python
+ms-python.vscode-pylance       # Python language support
+tamasfe.even-better-toml       # pyproject.toml and other TOML files
 
 # Git & GitHub
 github.vscode-pull-request-github

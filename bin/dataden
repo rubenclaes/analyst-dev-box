@@ -13,6 +13,7 @@ source "$DATADEN_HOME/lib/pulsar.sh"
 source "$DATADEN_HOME/lib/spec.sh"
 load_brew
 mkdir -p "$(dirname "$LOG_FILE")"
+if spinner_enabled; then trap 'printf "\e[?25h"' EXIT; fi   # never leave the cursor hidden (e.g. after Ctrl-C)
 
 usage() {
   cat <<EOF
@@ -27,6 +28,7 @@ dataden: a cozy den for your data (Ubuntu on WSL)
   dataden changelog         show what changed recently
   dataden version           show the installed version
   dataden logo              show the logo again (because why not)
+  dataden welcome           logo, greeting and a tip of the day (first terminal of the day)
   dataden uninstall         remove dataden's shell/git setup and restore your previous ~/.zshrc
 
 Repo: ${DATADEN_HOME/#"$HOME"/\~}
@@ -42,13 +44,14 @@ cmd_update() {
   if [[ -n $(git -C "$DATADEN_HOME" status --porcelain) ]]; then
     warn "You have local edits in $DATADEN_HOME; skipping the download, applying your local version."
     warn "To undo your edits: git -C \"$DATADEN_HOME\" stash"
-  elif ! git -C "$DATADEN_HOME" pull --quiet --ff-only; then
+  elif ! run_quiet --soft "Downloading the latest dataden" env GIT_TERMINAL_PROMPT=0 git -C "$DATADEN_HOME" pull --ff-only; then
     warn "Could not download updates (offline or not logged in to GitHub?); applying the current version."
   fi
+  rm -f "$LAST_OUTPUT"
   after=$(git -C "$DATADEN_HOME" rev-parse HEAD)
   if [[ $before != "$after" ]]; then
     ok "Updated. What's new:"
-    git -C "$DATADEN_HOME" --no-pager log --format='      - %s' "$before..$after"
+    git -C "$DATADEN_HOME" --no-pager log --format="      ${C_PINK}•${C_OFF} %s" "$before..$after"
   else
     ok "Already on the latest version"
   fi
@@ -65,7 +68,7 @@ cmd_doctor() {
     if eval "$2" >/dev/null 2>&1; then ok "$1"; else info "- $1: not yet, optional ($3)"; fi
   }
 
-  step "dataden doctor"
+  [[ $quiet -eq 1 ]] || step "dataden doctor"
   check "zsh is the default shell"           '[[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]]'
   check "Homebrew"                           'have brew'
   check "AsyncAPI CLI"                       'have asyncapi'
@@ -73,6 +76,7 @@ cmd_doctor() {
   check "GitHub CLI"                         'have gh'
   check "Claude Code"                        'have claude'
   check "oh-my-posh prompt"                  'have oh-my-posh'
+  check "Python and uv"                      'have uv && /usr/bin/python3 -c "import venv, ensurepip, sqlite3"'
   check "~/.zshrc managed by dataden"         '[[ $(readlink -f ~/.zshrc) == "$DATADEN_HOME/dotfiles/zshrc" ]]'
   has_profile azure && check "Azure CLI"     'have az'
   has_profile dev && check "Java / Go / Node" 'have go && have node && [[ -d $HOMEBREW_PREFIX/opt/openjdk@21 ]]'
@@ -187,6 +191,7 @@ case "$cmd" in
   pulsar)    cmd_pulsar "$@" ;;
   spec)      cmd_spec "$@" ;;
   logo)      show_logo ;;
+  welcome)   show_welcome ;;
   changelog) git -C "$DATADEN_HOME" --no-pager log --format='%as  %s' -20 ;;
   version)   echo "dataden $(git -C "$DATADEN_HOME" describe --tags --always 2>/dev/null || echo unknown)" ;;
   help|-h|--help) usage ;;

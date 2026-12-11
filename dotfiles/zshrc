@@ -39,6 +39,7 @@ _dataden() {
     'version:show the installed version'
     'uninstall:remove dataden setup, restore previous ~/.zshrc'
     'logo:show the logo again'
+    'welcome:logo, greeting and a tip of the day'
     'help:show help'
   )
   if (( CURRENT == 2 )); then
@@ -101,16 +102,20 @@ fi
 # csv FILE  -> scroll through a CSV in the terminal
 csv() { csvlens "$@"; }
 
-# --- Welcome logo ----------------------------------------------------------------------
-# Animated logo in the first terminal of the day. DATADEN_LOGO=always|never in ~/.zshrc.local to change.
+# --- Personal overrides (never touched by dataden) --------------------------------------
+if [[ -f $HOME/.zshrc.local ]]; then source "$HOME/.zshrc.local"; fi
+
+# --- Welcome ----------------------------------------------------------------------------
+# Animated logo, greeting and a tip in the first terminal of the day. Runs after ~/.zshrc.local,
+# so DATADEN_LOGO=always|static|never set there takes effect.
 if [[ -t 1 && ${DATADEN_LOGO:-daily} != never ]] && (( $+commands[dataden] )); then
   zmodload -F zsh/datetime b:strftime p:EPOCHSECONDS
   () {
     local stamp="${XDG_CACHE_HOME:-$HOME/.cache}/dataden/last-logo" today
     strftime -s today '%F' $EPOCHSECONDS
-    if [[ $DATADEN_LOGO == always || ! -f $stamp || $(<$stamp) != $today ]]; then
+    if [[ $DATADEN_LOGO == (always|static) || ! -f $stamp || $(<$stamp) != $today ]]; then
       mkdir -p "${stamp:h}" && print -r -- $today >| $stamp
-      dataden logo
+      DATADEN_LOGO=${DATADEN_LOGO:-} dataden welcome
     fi
   }
 fi
@@ -124,11 +129,9 @@ _dataden_update_check() {
     ( GIT_TERMINAL_PROMPT=0 git -C "$DATADEN_HOME" fetch --quiet &>/dev/null & )
   fi
   behind=$(git -C "$DATADEN_HOME" rev-list --count 'HEAD..@{u}' 2>/dev/null)
-  (( ${behind:-0} > 0 )) && print -P "%F{yellow}dataden: $behind update(s) available. Run: dataden update%f"
+  (( ${behind:-0} > 0 )) && print -P "  %F{yellow}↑ dataden: $behind update(s) available.%f Run: %F{39}dataden update%f"
   return 0
 }
 _dataden_update_check
 
-# --- Personal overrides (never touched by dataden) --------------------------------------
-if [[ -f $HOME/.zshrc.local ]]; then source "$HOME/.zshrc.local"; fi
 true   # start every new shell with a clean exit status (no red first prompt)
