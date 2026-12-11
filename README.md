@@ -2,13 +2,13 @@
 
 [![ci](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenclaes/dataden/actions/workflows/ci.yml)
 
-A cozy den for your data: one command turns Ubuntu on WSL into a ready-to-use analyst setup.
+A cozy den for your data: one command turns Ubuntu on WSL into a ready-to-use setup for technical analysts.
 
 ![dataden: welcome screen, spec check and spec diff](docs/screenshot.png)
 
 ## Install
 
-**In PowerShell**, then restart if asked and open **Ubuntu** from the Start menu:
+**In PowerShell** (restart if asked, then open **Ubuntu** from the Start menu):
 
 ```powershell
 wsl --install -d Ubuntu-24.04
@@ -21,32 +21,34 @@ winget install --id Microsoft.VisualStudioCode --exact --scope user
 curl -fsSL https://raw.githubusercontent.com/rubenclaes/dataden/main/bootstrap.sh | bash
 ```
 
-It asks a few questions first, then runs by itself (5–10 minutes). To preview without changing
-anything, end the command with `bash -s -- --dry-run`.
+Questions come first, then it runs by itself (5–10 minutes). Preview with `… | bash -s -- --dry-run`.
 
-## What you get
+## What's installed
 
-- **Terminal:** zsh with a clean prompt, fuzzy history (Ctrl-R), `rg`, `fd`, `bat`, `eza`, `jq`, `yq`, `httpie`, `csvlens`, `tldr`
-- **API specs:** AsyncAPI and vacuum CLIs (usage tracking off), previews in VS Code
-- **Python:** Python 3 and `uv`
-- **VS Code in WSL:** extensions for specs, YAML, Markdown, Python, SQLite, CSV and Git
-- **AI:** Claude Code, plus MCP servers for Atlassian (Jira, Confluence) and MarkItDown (PDF/Office to Markdown)
+- **Data:** `duckdb` (SQL on CSV/Parquet), `sqlite3`, `csvlens`, `jq`, `yq`, Python 3 with `uv`
+- **API specs:** AsyncAPI CLI, `vacuum` (OpenAPI), `httpie`
+- **Git:** `gh` (GitHub CLI), `lazygit`, `delta` diffs
+- **Terminal:** zsh with oh-my-posh, `fzf`, `rg`, `fd`, `bat`, `eza`, `tldr`, `htop`, `tmux`
+- **AI:** Claude Code, MCP servers for Atlassian (Jira, Confluence) and MarkItDown
+- **VS Code:** AsyncAPI/OpenAPI previews, YAML, Python, SQLite, CSV, Markdown, GitHub
+- **Windows:** Nerd Font, VS Code WSL extension
+
+Optional: `dataden add azure` (Azure CLI) or `dataden add dev` (Node, Java, Go, kubectl).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `dataden update` | Update everything. The terminal tells you when there's something new. |
+| `dataden update` | Update everything (the terminal tells you when). |
 | `dataden doctor` | Check that everything works. |
-| `dataden spec check` | Validate every AsyncAPI/OpenAPI file in this folder. |
-| `dataden spec diff FILE` | Compare an AsyncAPI spec with main: does it break consumers? |
-| `dataden pulsar …` | Browse Pulsar topics and messages, read-only (`dataden pulsar help`). |
+| `dataden spec check` | Validate the AsyncAPI/OpenAPI files in this folder. |
+| `dataden spec diff FILE` | Does this AsyncAPI change break consumers? |
+| `dataden pulsar …` | Browse Pulsar topics and messages, read-only. |
 | `csv file.csv` | Scroll through a CSV. |
 | `open .` | Open this folder in Windows Explorer. |
 
 ## Good to know
 
-- Keep projects in Ubuntu (`~/…`), not on `C:`: it's much faster.
-- Your own shell settings go in `~/.zshrc.local`; updates never touch it. Set `DATADEN_LOGO=never`, `static` or `always` there to change the welcome screen.
-- No internet on a VPN? In `%USERPROFILE%\.wslconfig`, uncomment `networkingMode=mirrored`, then run `wsl --shutdown`.
-- Extras: `dataden add azure` or `dataden add dev`. Remove everything with `dataden uninstall`.
+- Keep projects in `~/…`, not on `C:`: it's much faster.
+- Personal shell settings go in `~/.zshrc.local`; updates never touch it.
+- No internet on the VPN? Uncomment `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig`, then `wsl --shutdown`.

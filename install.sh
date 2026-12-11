@@ -149,10 +149,11 @@ interview() {
     - Ubuntu updates and the basics (git, zsh, curl)
     - AsyncAPI and OpenAPI tools: dataden spec check / diff, VS Code previews
     - A read-only Pulsar browser: dataden pulsar topics / peek / stats
-    - Python, uv and VS Code support for Python and SQLite
+    - Data: DuckDB (SQL on CSV/Parquet), SQLite, Python and uv
+    - Git: GitHub CLI (gh), lazygit and readable diffs
     - AI: Claude Code, with MCP servers for Atlassian and MarkItDown (also for Copilot)
     - A friendly terminal: zsh, a clean prompt, fuzzy history search (Ctrl-R)
-    - VS Code extensions for specs, Markdown and Git$([[ $NO_WINDOWS -eq 0 ]] && printf '\n    - On Windows: the terminal font and the VS Code WSL extension')
+    - VS Code extensions for specs, Python, SQLite, Markdown and Git$([[ $NO_WINDOWS -eq 0 ]] && printf '\n    - On Windows: the terminal font and the VS Code WSL extension')
 
     Takes about 5-10 minutes. Your Linux password is asked once.
 PLAN

@@ -26,6 +26,9 @@ LOGO_SPAN=$((LOGO_WIDTH + 2 * ${#LOGO_LINES[@]}))          # number of diagonals
 # "command|what it does": one is shown under the welcome logo.
 LOGO_TIPS=(
   'csv sales.csv|scroll through a big CSV, with the header row kept in view'
+  'duckdb -c "FROM '"'"'sales.csv'"'"'"|SQL straight on a CSV, Parquet or JSON file'
+  'gh pr list|pull requests of this repo (gh auth login first)'
+  'lazygit|stage, commit and branch with a friendly git screen'
   'Ctrl-R|fuzzy-search everything you typed before'
   'Ctrl-T|fuzzy-find a file and paste its path'
   'rg customer_id|search every file in this folder, fast'

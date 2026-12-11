@@ -74,6 +74,7 @@ cmd_doctor() {
   check "AsyncAPI CLI"                       'have asyncapi'
   check "vacuum (OpenAPI linter)"            'have vacuum'
   check "GitHub CLI"                         'have gh'
+  check "DuckDB and SQLite"                  'have duckdb && have sqlite3'
   check "Claude Code"                        'have claude'
   check "oh-my-posh prompt"                  'have oh-my-posh'
   check "Python and uv"                      'have uv && /usr/bin/python3 -c "import venv, ensurepip, sqlite3"'

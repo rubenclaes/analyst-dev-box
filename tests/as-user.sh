@@ -40,6 +40,12 @@ grep -q convert_to_markdown <<<"$mcp_out"
 # Python environments work without installing packages into system Python.
 venv_dir=$(mktemp -d)
 trap 'rm -rf "$venv_dir"' EXIT
+# Data tools: SQL on a CSV with DuckDB, and a SQLite database.
+printf 'region,amount\nnorth,10\nsouth,5\nnorth,7\n' >"$venv_dir/sales.csv"
+[[ $(duckdb -noheader -csv -c "SELECT sum(amount) FROM '$venv_dir/sales.csv' WHERE region = 'north'") == 17 ]]
+[[ $(sqlite3 "$venv_dir/t.db" 'CREATE TABLE t(x); INSERT INTO t VALUES (42); SELECT x FROM t;') == 42 ]]
+gh --version >/dev/null
+lazygit --version >/dev/null
 /usr/bin/python3 -m venv "$venv_dir/venv"
 "$venv_dir/venv/bin/python" -c 'import csv, json, sqlite3'
 UV_CACHE_DIR="$venv_dir/cache" uv venv --offline --python /usr/bin/python3 "$venv_dir/uv-venv"

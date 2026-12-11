@@ -11,6 +11,7 @@ locales
 procps
 python3
 python3-venv      # isolated Python environments, without modifying system Python
+sqlite3           # SQLite command line, also used by the VS Code SQLite extension
 unzip
 zip
 zsh

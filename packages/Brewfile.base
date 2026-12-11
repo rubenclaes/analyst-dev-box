@@ -16,10 +16,12 @@ brew "tlrc"         # tldr: practical examples for any command (tldr tar)
 brew "uv"           # Python environments and packages without changing system Python
 
 # --- Git & GitHub -----------------------------------------------------------
-brew "gh"           # GitHub CLI
+brew "gh"           # GitHub CLI: PRs, issues and repos from the terminal (gh pr list)
 brew "git-delta"    # readable git diffs
+brew "lazygit"      # friendly git in the terminal: stage, commit, branch, resolve conflicts
 
 # --- API contracts & data ---------------------------------------------------------
+brew "duckdb"       # SQL straight on CSV, Parquet and JSON files: duckdb -c "FROM 'sales.csv'"
 brew "asyncapi"     # AsyncAPI CLI: asyncapi validate spec.yaml (used by `dataden spec check`)
 brew "vacuum"       # OpenAPI linter: vacuum lint spec.yaml (used by `dataden spec check`)
 brew "csvlens"      # scroll through big CSVs in the terminal
